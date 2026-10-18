@@ -1,21 +1,16 @@
 # Changelog
 
 Release history of the `Jarvis-HEP-Sampler` distribution (import package
-`jarvis_hep_sampler`, CLI `jsampler`). Developer documentation lives in
+`jarvis_hep_sampler`, CLI `jsampler`). User guides and API documentation are
+available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
 ## 1.1.1 — 2026-10-18
 
-- Exclude maintainer release helpers, local configuration, credentials, and
-  generated files from distribution archives. The entire local `research/`
-  tree remains untracked and is excluded from distributions.
+### Fixed
 
-- The standalone `jhsrel` command now supports read-only `--dry` checks and
-  completes a PyPI release with a local editable install, Git tag, and GitHub
-  release.
-- The README, which is the PyPI project description, matches the published
-  version: the install pin and the host-contract note named 1.0.3. Links in it
-  are absolute so they work on PyPI.
+- Correct the installation version and host compatibility information on the
+  PyPI project page. Documentation links work when opened from PyPI.
 
 ## 1.1.0 — 2026-10-18
 
@@ -35,8 +30,8 @@ Required by Jarvis-HEP 2.1.0 (host contract 2).
   add data to `list` and `info` (`augment_list`, `resolve_info`,
   `list_sections`); parsing, errors and text/JSON rendering stay in the SDK.
   Existing JSON fields are unchanged.
-- Documentation moved to Jarvis-Books; the repository keeps only `README.md`
-  and `CHANGELOG.md`.
+- Find the plug-in guide and SDK reference in
+  [Jarvis-Books](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
 ## 1.0.3 — 2026-10-16
 
@@ -47,9 +42,8 @@ Required by Jarvis-HEP 2.1.0 (host contract 2).
   `jsampler info <Method>` shows its source file.
 - `jsampler list` and `info` show registered external methods.
 - Human output, help and errors use rich panels and tables like `Jarvis`;
-  `--json` prints one JSON object; `-v` prints a plain version line. Layout,
-  errors and exit codes follow the
-  [Jarvis CLI design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Ecosystem/JARVIS_CLI_DESIGN.md).
+  `--json` prints one JSON object; `-v` prints a plain version line. Errors and
+  exit codes are consistent with the Jarvis CLI.
 
 ## 1.0.2 — 2026-10-15
 
