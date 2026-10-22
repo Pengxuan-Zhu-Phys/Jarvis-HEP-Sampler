@@ -265,6 +265,8 @@ def build_parser(
         description=description("init", "Create a sampler file from the template"),
     )
     init.add_argument("method", help="Sampling.Method name, e.g. MyLatinHypercube")
+    init.add_argument("--profile", choices=["independent", "generational"], default="independent",
+                      help="Plugin execution profile (default independent)")
     init.add_argument("--output", help="File or directory to write (default ./<Method>.py)")
 
     check = sub.add_parser(
@@ -366,7 +368,7 @@ def _dispatch(
         return EXIT_OK
     command = parsed.sampler_command
     if command == "init":
-        return _run_init(prog, parsed.method, parsed.output)
+        return _run_init(prog, parsed.method, parsed.output, parsed.profile)
     if command == "check":
         return _run_check(prog, parsed)
     if command == "load":
@@ -465,18 +467,19 @@ def _panel(
     ))
 
 
-def _run_init(prog: str, method: str, output: str | None) -> int:
+def _run_init(prog: str, method: str, output: str | None, profile: str = "independent") -> int:
     from jarvis_hep_sampler import write_template
     from jarvis_hep_sampler.errors import PluginError
 
     try:
-        path = write_template(method, output)
+        path = write_template(method, output, profile=profile)
     except (PluginError, FileExistsError) as exc:
         return _error(
             prog, str(exc), command="init", error_type=type(exc).__name__,
             hint=f"Choose another method or output path, then run {prog} init <Method>.",
         )
-    note = f"Edit draw(), then run: {prog} load {path}"
+    entrypoint = "ask()/tell()" if profile == "generational" else "draw()"
+    note = f"Edit {entrypoint}, then run: {prog} load {path}"
     if _json():
         _print_json({
             "command": _command_path(prog, "init"), "method": method,
@@ -556,10 +559,12 @@ def _run_check(prog: str, args: Any) -> int:
     try:
         if args.card:
             variable_names, bounds = _card_sampling(args.card)
-            reserved, options = split_bounds(bounds)
-            settings = parse_reserved(reserved)
+            from jarvis_hep_sampler.loader import load_plugin_file
+            profile = load_plugin_file(args.target).metadata.profile
+            reserved, options = split_bounds(bounds, profile)
+            settings = parse_reserved(reserved, profile)
             seed = settings.seed
-            point_number = int(settings.point_number)
+            point_number = int(settings.point_number or settings.max_evaluations)
         if args.options:
             options = dict(_load_yaml_mapping(args.options, "options file"))
             if args.card:

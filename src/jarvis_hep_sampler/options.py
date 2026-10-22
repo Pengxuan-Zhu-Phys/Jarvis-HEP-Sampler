@@ -22,7 +22,7 @@ from jarvis_hep_sampler.metadata import GENERATIONAL, INDEPENDENT
 RESERVED_KEYS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         INDEPENDENT: ("seed", "point_number", "max_worker"),
-        GENERATIONAL: ("seed", "max_worker"),
+        GENERATIONAL: ("seed", "max_evaluations", "max_worker"),
     }
 )
 
@@ -37,6 +37,7 @@ class ReservedSettings:
     seed: int = 0
     point_number: int | None = None
     max_worker: int | None = None
+    max_evaluations: int | None = None
 
 
 @dataclass(frozen=True)
@@ -104,10 +105,17 @@ def parse_reserved(reserved: Mapping[str, Any], profile: str = INDEPENDENT) -> R
                 "the independent profile needs Bounds.point_number", yaml_path="Bounds.point_number"
             )
         point_number = _integer("point_number", reserved["point_number"], minimum=1)
+    max_evaluations = None
+    if profile == GENERATIONAL:
+        if "max_evaluations" not in reserved:
+            raise PluginConfigError("the generational profile needs Bounds.max_evaluations",
+                                    yaml_path="Bounds.max_evaluations")
+        max_evaluations = _integer("max_evaluations", reserved["max_evaluations"], minimum=1)
     max_worker = None
     if reserved.get("max_worker") is not None:
         max_worker = _integer("max_worker", reserved["max_worker"], minimum=1)
-    return ReservedSettings(seed=seed, point_number=point_number, max_worker=max_worker)
+    return ReservedSettings(seed=seed, point_number=point_number, max_worker=max_worker,
+                            max_evaluations=max_evaluations)
 
 
 def freeze_options(options: Mapping[str, Any] | None) -> Mapping[str, Any]:

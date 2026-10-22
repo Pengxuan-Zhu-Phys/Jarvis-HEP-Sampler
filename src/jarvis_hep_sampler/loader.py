@@ -54,6 +54,7 @@ _ARGUMENTS = {
     "summary_rows": "(plan, stats)",
     "stop_reason": "(plan, stats)",
     "status": "(plan, stats)",
+    "transitions": "(state, context)",
 }
 
 
@@ -193,6 +194,8 @@ def _inspect_module(
             raise fail(exc.message) from exc
 
     wanted = {**PROFILE_FUNCTIONS[metadata.profile], **OPTIONAL_HOOKS}
+    if metadata.profile == GENERATIONAL:
+        wanted["transitions"] = 2
     functions: dict[str, Callable[..., Any]] = {}
     for name, arity in wanted.items():
         if name not in namespace:
@@ -211,6 +214,11 @@ def _inspect_module(
             if "draw_block" in functions:
                 raise fail("draw_block() needs PLUGIN['block_size']; or define draw() instead")
             raise fail("the independent profile needs a draw(context, rng, plan) function")
+
+    if metadata.profile == GENERATIONAL:
+        for name in PROFILE_FUNCTIONS[GENERATIONAL]:
+            if name not in functions:
+                raise fail(f"the generational profile needs {name}{_ARGUMENTS[name]}")
 
     return LoadedPlugin(
         metadata=metadata,

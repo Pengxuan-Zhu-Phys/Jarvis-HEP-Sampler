@@ -1,41 +1,34 @@
-"""Experimental, offline coordinate slice sampler and draft ask/tell driver.
+"""Random-coordinate slice sampling as a Jarvis-HEP generational plugin.
 
-Run ``python examples/SliceMCMC.py``. This is NOT a loadable SDK plug-in:
-``generational`` execution and HEP feedback adaptation are not implemented yet.
-The draft protocol and planned HEP integration are documented in Jarvis-Books:
-Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md.
+Load with ``Jarvis sampler load examples/SliceMCMC.py``, then run the native
+``SliceMCMC.eggbox.task.yaml``. Jarvis Workers evaluate Opera/calculators and
+return logL through the SDK ask/tell contract. Running this file directly is
+also supported as a small local Gaussian demonstration.
 
-Original implementation of full-domain shrinkage on [0, 1], based on Neal,
+Original full-domain shrinkage implementation on [0,1], based on Neal,
 "Slice Sampling" (2003), https://arxiv.org/abs/physics/0009028.
-Every accepted coordinate update is a chain transition. Rejected trial points
-are likelihood evaluations, not posterior draws. The target in unit space is
-exp(logL(u)); HEP's future Variables transform supplies the configured prior.
+Rejected trials and burn-in are evaluations, not posterior draws. The target
+in unit space is exp(logL(u)); HEP Variables supply the prior transformation.
 """
 
 from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any
+from collections.abc import Callable
 
 import numpy as np
 
-from jarvis_hep_sampler.contexts import SetupContext
-from jarvis_hep_sampler.log import SamplerLog
-from jarvis_hep_sampler.output import check_point
-from jarvis_hep_sampler.streams import generation_stream
+from jarvis_hep_sampler import GenerationalSession, load_plugin_file
 
-# Draft metadata only. The public loader deliberately rejects this profile.
 PLUGIN = {
     "api_version": 1,
     "method": "SliceMCMC",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "profile": "generational",
     "state_version": 1,
     "statistical": True,
-    "description": "Experimental offline random-coordinate slice sampling.",
+    "description": "Random-coordinate slice sampling with Worker log-likelihood feedback.",
     "feedback_return": {"mode": "minimal", "include_logl": True},
 }
 
@@ -51,14 +44,16 @@ def _integer(name, value, minimum):
     return value
 
 
-@dataclass(frozen=True)
-class DraftContext:
-    """Local prototype type; not a supported SDK context or frozen API."""
-
-    generation: int
-    dimension: int
-    remaining: int
-    options: Mapping[str, Any]
+OPTIONS_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "chains": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "steps": {"type": "integer", "minimum": 1},
+        "burn_in": {"type": "integer", "minimum": 0},
+        "max_trials": {"type": "integer", "minimum": 1},
+        "on_failure": {"enum": ["halt", "reject"]},
+    },
+}
 
 
 def init_state(setup):
@@ -149,7 +144,7 @@ def tell(state, context, results):
             if chain["moves"] > state["burn_in"]:
                 state["emitted"].append({
                     "chain": chain_id, "step": chain["moves"] - state["burn_in"],
-                    "u": list(u), "logL": float(score),
+                    "u": list(u), "logL": float(score), "source_id": result["id"],
                 })
         elif u[chain["axis"]] < chain["u"][chain["axis"]]:
             chain["left"] = u[chain["axis"]]
@@ -158,91 +153,38 @@ def tell(state, context, results):
     return state
 
 
-class OfflineSession:
-    """Draft barrier driver for this example only; no HEP/Redis imports.
+def transitions(state, context):
+    """Only completed transitions after warmup enter the posterior chain."""
+    return state["emitted"]
 
-    Results may arrive in any order. IDs are assigned by the driver. A barrier
-    commits only after every ID has exactly one terminal result. Checkpointing
-    is allowed only at barriers; an interrupted generation replays from its
-    preceding snapshot using the same generation stream.
-    """
+
+def stop_reason(state, stats):
+    target = state["burn_in"] + state["steps"]
+    if all(chain["moves"] >= target for chain in state["chains"]):
+        return "chains complete"
+    return "evaluation budget reached" if stats.candidates >= stats.point_number else None
+
+
+class OfflineSession(GenerationalSession):
+    """Convenience wrapper for the local demo; uses the same public SDK as HEP."""
 
     def __init__(self, *, dimension=2, seed=7, max_evaluations=100000, options=None):
-        self.dimension = _integer("dimension", dimension, 1)
-        self.seed = _integer("seed", seed, 0)
-        self.max_evaluations = _integer("max_evaluations", max_evaluations, 1)
-        self.options = _json_copy(options or {})
-        setup = SetupContext(seed, max_evaluations, dimension,
-                             tuple(f"x{i}" for i in range(dimension)),
-                             self.options, SamplerLog("SliceMCMC"))
-        self.state = init_state(setup)
-        self.generation = 0
-        self.candidates = 0
-        self._pending = None
-        self._asked_state = None
-
-    def _context(self):
-        return DraftContext(self.generation, self.dimension,
-                            self.max_evaluations - self.candidates, self.options)
-
-    def ask(self):
-        if self._pending is not None:
-            raise RuntimeError("tell the complete pending generation before asking again")
-        if self.candidates >= self.max_evaluations:
-            return None
-        batch = ask(self.state, self._context(), generation_stream(self.seed, self.generation))
-        if batch is None:
-            return None
-        self._asked_state = _json_copy(batch["state"])
-        self._pending = []
-        for offset, proposal in enumerate(batch["proposals"]):
-            u = check_point(proposal["u"], dimension=self.dimension,
-                            candidate_index=self.candidates + offset, method="SliceMCMC")
-            self._pending.append({"id": f"{self.generation}:{offset}", "u": u.tolist(),
-                                  "tag": _json_copy(proposal["tag"])})
-        return _json_copy(self._pending)
-
-    def tell(self, results: Sequence[Mapping[str, Any]]):
-        if self._pending is None:
-            raise RuntimeError("ask must precede tell")
-        by_id = {}
-        wanted = {item["id"] for item in self._pending}
-        for item in results:
-            key = item["id"]
-            if key not in wanted or key in by_id:
-                raise ValueError("feedback contains an unknown or duplicate proposal id")
-            by_id[key] = item
-        if set(by_id) != wanted:
-            raise ValueError("feedback is missing terminal results")
-        ordered = [{**proposal, "status": by_id[proposal["id"]]["status"],
-                    "logL": by_id[proposal["id"]].get("logL")}
-                   for proposal in self._pending]
-        state = tell(self._asked_state, self._context(), ordered)
-        self.state = _json_copy(state)
-        self.candidates += len(ordered)
-        self.generation += 1
-        self._pending = self._asked_state = None
-        return _json_copy(self.state["emitted"])
+        super().__init__(load_plugin_file(__file__), seed=seed,
+                         max_evaluations=max_evaluations,
+                         variable_names=[f"x{i}" for i in range(dimension)], options=options)
+        self.prepare()
 
     def checkpoint(self):
-        if self._pending is not None:
-            raise RuntimeError("checkpoint is only allowed at a committed barrier")
-        return _json_copy({
-            "prototype_version": 1, "dimension": self.dimension, "seed": self.seed,
-            "max_evaluations": self.max_evaluations, "options": self.options,
-            "generation": self.generation, "candidates": self.candidates, "state": self.state,
-        })
+        from jarvis_hep_sampler.options import thaw_options
+        return {"configuration": {"dimension": self.dimension, "seed": self.seed,
+                                   "max_evaluations": self.max_evaluations,
+                                   "options": thaw_options(self.options)},
+                "session": super().checkpoint(), "state": self.state}
 
     @classmethod
     def restore(cls, checkpoint):
-        data = _json_copy(checkpoint)
-        if data["prototype_version"] != 1:
-            raise ValueError("unsupported prototype checkpoint")
-        session = cls(dimension=data["dimension"], seed=data["seed"],
-                      max_evaluations=data["max_evaluations"], options=data["options"])
-        session.generation = data["generation"]
-        session.candidates = data["candidates"]
-        session.state = data["state"]
+        session = cls(**checkpoint["configuration"])
+        GenerationalSession.restore(session, checkpoint["session"])
         return session
 
 
@@ -292,7 +234,7 @@ if __name__ == "__main__":
     run = run_demo()
     points = np.array([draw["u"] for draw in run["draws"]])
     print(json.dumps({
-        "experimental": True, "hep_adapter": False,
+        "experimental": False, "hep_adapter": True,
         "draws": len(points), "evaluations": run["evaluations"],
         "mean": points.mean(axis=0).tolist(), "variance": points.var(axis=0).tolist(),
         "stop_reason": run["stop_reason"],

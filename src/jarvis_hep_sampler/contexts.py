@@ -66,4 +66,43 @@ class SamplerStats:
     point_number: int
 
 
-__all__ = ["BlockContext", "DrawContext", "SamplerStats", "SetupContext"]
+__all__ = [
+    "BlockContext",
+    "DrawContext",
+    "SamplerStats",
+    "SetupContext",
+    "GenerationContext",
+    "GenerationSetupContext",
+]
+
+
+@dataclass(frozen=True)
+class GenerationContext:
+    """Read-only generation contract; remaining counts trials including selection rejects."""
+
+    generation: int
+    dimension: int
+    remaining: int
+    variable_names: tuple[str, ...]
+    options: Mapping[str, Any]
+    log: SamplerLog
+
+
+@dataclass(frozen=True)
+class GenerationSetupContext:
+    """Setup for init_state; max_evaluations is the global trial budget."""
+
+    seed: int
+    max_evaluations: int
+    dimension: int
+    variable_names: tuple[str, ...]
+    options: Mapping[str, Any]
+    log: SamplerLog
+
+    @property
+    def point_number(self) -> int:
+        """Budget alias used by shared reporting hooks."""
+        return self.max_evaluations
+
+    def rng(self) -> np.random.Generator:
+        return prepare_stream(self.seed)

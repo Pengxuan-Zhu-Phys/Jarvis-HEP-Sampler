@@ -76,7 +76,7 @@ def test_tiny_budget_is_global_and_csv_export_never_reevaluates(card, monkeypatc
     rows = list(csv.DictReader((directory / "chain.csv").open()))
     assert len(rows) == len(result["draws"]) == summary["retained_draws"]
     assert json.loads((directory / "summary.json").read_text())["max_evaluations"] == 9
-    assert json.loads((directory / "checkpoint.json").read_text())["candidates"] == 9
+    assert json.loads((directory / "checkpoint.json").read_text())["session"]["candidates"] == 9
     with pytest.raises(FileExistsError):
         example.save(result)
 

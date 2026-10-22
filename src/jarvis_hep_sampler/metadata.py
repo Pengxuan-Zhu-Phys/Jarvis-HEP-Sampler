@@ -16,8 +16,8 @@ INDEPENDENT = "independent"
 GENERATIONAL = "generational"
 # Profiles whose interface is frozen in API v1.
 KNOWN_PROFILES = (INDEPENDENT, GENERATIONAL)
-# Profiles this SDK version can run. Generational arrives with S3.
-SUPPORTED_PROFILES = (INDEPENDENT,)
+# Profiles supported by the public execution contract.
+SUPPORTED_PROFILES = (INDEPENDENT, GENERATIONAL)
 
 # Same shape as every built-in Sampling.Method name (Random, AdaptiveBridson, ...).
 METHOD_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,63}$")

@@ -43,10 +43,10 @@ This package does not import Jarvis-HEP, Redis or Portal. `jsampler check --card
 
 ## Complete package installation
 
-Source candidate: Version 1.1.2. After publication, install from PyPI:
+Source candidate: Version 1.2.0. After publication, install from PyPI:
 
 ```bash
-python -m pip install "Jarvis-HEP-Sampler==1.1.2"
+python -m pip install "Jarvis-HEP-Sampler==1.2.0"
 ```
 
 From this repository:
@@ -109,7 +109,7 @@ The full contract is in [Plug-in authoring](https://github.com/Pengxuan-Zhu-Phys
 `LatinHypercube` is an external example in this SDK. Jarvis-HEP does not bundle it;
 load the file before using `Sampling.Method: LatinHypercube`. The algorithm and
 `centered` option are unchanged. Older SDK releases reserve this name; use the
-SDK 1.1.2 or newer.
+SDK 1.2.0 or newer.
 
 A complete runnable card is provided in
 [examples/LatinHypercube.task.yaml](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/LatinHypercube.task.yaml).
@@ -131,51 +131,61 @@ Reloading the same method updates future scans. Removing the registration
 preserves an existing scan's bound source and its normal `Jarvis run ... --resume`
 workflow.
 
-## Experimental feedback MCMC example
+## Feedback MCMC with SliceMCMC
 
 [`examples/SliceMCMC.py`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/SliceMCMC.py)
-implements random-coordinate slice sampling with an offline draft ask/tell driver:
+is a loadable `generational` plugin. The native Opera Eggbox card uses four chains,
+physical x/y in `[0, 10*pi]` radians and `helper.eggbox2d`, with `z` as LogLikelihood:
 
 ```bash
-python examples/SliceMCMC.py
+Jarvis sampler load examples/SliceMCMC.py
+Jarvis validate examples/SliceMCMC.eggbox.task.yaml
+Jarvis run examples/SliceMCMC.eggbox.task.yaml
+# Continue the same scan after interruption:
+Jarvis run examples/SliceMCMC.eggbox.task.yaml --resume
 ```
 
-The example uses a truncated Gaussian log density by default. Its `run_demo`
-function accepts a `loglikelihood(u)` callback, `selection`, a total
-`max_evaluations` budget, and options `chains`, `steps`, `burn_in`, `max_trials`
-and `on_failure`. It returns retained chain states after warmup, evaluation
-counts, a stop reason and a JSON checkpoint. Rejected trials are evaluations,
-not posterior draws. Evaluation failures halt by default; `on_failure: reject`
-is an explicit alternative that can change the target distribution.
+Use Jarvis-HEP 2.2.0 and SDK 1.2.0 or newer. The **20,000 global trial limit**
+(`Sampling.Bounds.max_evaluations`) includes initialization, burn-in, rejected
+trials and selection rejects across all chains. The requested 1,000 retained
+transitions per chain may not finish before that limit. `steps` means retained
+transitions per chain; `burn_in` is discarded per chain. Evaluation failures halt
+by default. `on_failure: reject` explicitly treats failed regions as zero density.
 
-The Opera Eggbox example has an offline YAML card with a **20,000 total trial**
-ceiling (initialization, warmup and rejected trials all count):
+Workers execute the Opera and return real LogLikelihood values to `tell`.
+`DATABASE/samples.csv` contains the evaluation cloud, including rejected trials
+and burn-in. **`DATABASE/chain.csv` contains posterior transitions only**, with
+chain/step, generation, source UUID, unit/physical coordinates and logL.
+`DATABASE/sampler_summary.json` reports trials, Worker evaluations, selection
+rejects, failures, retained draws and the actual stop reason.
+
+The SDK exports `GenerationalSession`, `GenerationSetupContext` and
+`GenerationContext`. Plugins implement `init_state(setup)`,
+`ask(state, context, rng) -> {state, proposals} | None`, and
+`tell(post_ask_state, context, ordered_results) -> state`. The optional
+`transitions(state, context)` hook emits chain states; Metropolis plugins must
+emit repeated states for rejected transitions. State and tags are strict JSON.
 
 ```bash
-# Validate and resolve the Opera without drawing any samples:
-python examples/run_slice_mcmc.py examples/SliceMCMC.eggbox.offline.yaml --check
-# Run manually when ready:
-python examples/run_slice_mcmc.py examples/SliceMCMC.eggbox.offline.yaml
+jsampler init MyFeedbackSampler --profile generational
+jsampler check examples/SliceMCMC.py --card examples/SliceMCMC.eggbox.task.yaml --points 200
 ```
 
-This runner requires installed Jarvis-HEP and Jarvis-Operas. It calls the real
-`helper.eggbox2d` Opera locally, maps x/y onto `[0, 10*pi]`, and uses `z` as
-`logL`. It writes `chain.csv` (retained chain states), `summary.json` and a final
-`checkpoint.json` to `outputs/slice-mcmc-eggbox/`. The output path is resolved
-relative to the YAML; `--output` selects a new directory for another run.
-A budget stop can leave fewer than the requested 1,000 retained transitions
-per chain. The offline runner does not provide a checkpoint-resume command.
-The `Prototype` YAML section belongs to this runner, not the native HEP schema.
+`check` evaluates a **toy Gaussian** to check contracts, determinism and a fresh
+process restoring a barrier checkpoint. It does not execute card Operas or
+calculators. `Jarvis run` provides the real Worker feedback path. The direct
+`python examples/SliceMCMC.py` demonstration and the separate `.offline.yaml`
+runner remain optional local companions; the `.task.yaml` above is the native card.
 
-This is an **offline prototype**, not a loadable sampler: `jsampler load` and
-`check` still reject `generational`, and HEP cannot run this example yet.
-The [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md)
-describes post-ask state, terminal results, LogLikelihood transport, chain
-output and the HEP adapter work needed before enabling that profile.
+HEP checkpoints use the scan's bound source, scientific settings, durable
+archive prefix and chain byte cursor/checksum. An unfinished generation replays
+with identical proposal IDs and UUIDs; recovery removes uncommitted chain rows.
+See the [feedback MCMC contract](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md)
+for protocol and recovery details.
 
 ## Host integration
 
-`HOST_CONTRACT_VERSION = 2` identifies the host-facing interface since 1.1.0;
+`HOST_CONTRACT_VERSION = 3` adds generational execution to the host-facing interface;
 plug-in `API_VERSION` and the stream protocol remain 1. `check_method_name` and
 `parse_metadata` validate syntax and structure. External `init`, registry `load`
 and `check_plugin` apply `check_external_method_name`; generic loaders accept
@@ -228,8 +238,8 @@ Record changes in `CHANGELOG.md`, then run from this checkout (replace the
 example version with the intended release):
 
 ```bash
-./jhsrel 1.1.2 --dry
-./jhsrel 1.1.2
+./jhsrel 1.2.0 --dry
+./jhsrel 1.2.0
 ```
 
 `--dry` performs read-only source and release-note checks. The normal command

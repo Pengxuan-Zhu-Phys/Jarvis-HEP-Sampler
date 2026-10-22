@@ -33,7 +33,7 @@ def test_template_checks_the_name():
     with pytest.raises(PluginLoadError, match="built-in"):
         render_template("Grid", reserved_names=["Grid"])
     with pytest.raises(PluginLoadError, match="no template"):
-        render_template("MySampler", profile="generational")
+        render_template("MySampler", profile="unknown")
 
 
 def test_write_template_never_overwrites(tmp_path):

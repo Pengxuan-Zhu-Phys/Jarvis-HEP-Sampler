@@ -230,8 +230,10 @@ def check_plugin(
             plugin
             if isinstance(plugin, LoadedPlugin)
             else load_plugin_file(
-                plugin, metadata_validator=lambda meta: check_external_method_name(
-                    meta.method, reserved_names=reserved_names,
+                plugin,
+                metadata_validator=lambda meta: check_external_method_name(
+                    meta.method,
+                    reserved_names=reserved_names,
                 ),
             )
         )
@@ -261,10 +263,18 @@ def check_plugin(
         )
     )
     names = _names(variable_names, dimension)
+    if meta.profile == "generational":
+        return _check_generational(
+            loaded, items, seed=seed, budget=point_number, names=names, options=options, log=log
+        )
 
     try:
         session = IndependentSession(
-            loaded, seed=seed, point_number=point_number, variable_names=names, options=options,
+            loaded,
+            seed=seed,
+            point_number=point_number,
+            variable_names=names,
+            options=options,
             log=log,
         )
     except PluginError as exc:
@@ -305,7 +315,11 @@ def check_plugin(
     try:
         again = _session(
             load_plugin_source(loaded.source_bytes, origin=loaded.source_path),
-            seed=seed, point_number=point_number, names=names, options=options, log=log
+            seed=seed,
+            point_number=point_number,
+            names=names,
+            options=options,
+            log=log,
         )
         second = np.array([u for _, u in again.points()])
         same = np.array_equal(first, second)
@@ -314,7 +328,8 @@ def check_plugin(
     else:
         detail = (
             "fresh import with the same seed gives identical points"
-            if same else "fresh import with the same seed gave different points"
+            if same
+            else "fresh import with the same seed gave different points"
         )
     items.append(CheckItem("repeatability", same, detail))
     if not same:
@@ -352,18 +367,25 @@ def _process_restart(plugin: LoadedPlugin, session: IndependentSession, start: i
     with tempfile.TemporaryDirectory(prefix="jhs-check-") as directory:
         config = Path(directory) / "config.json"
         output = Path(directory) / "tail.npy"
-        config.write_text(json.dumps({
-            "source": base64.b64encode(plugin.source_bytes).decode("ascii"),
-            "origin": str(plugin.source_path),
-            "seed": session.seed,
-            "point_number": session.point_number,
-            "variable_names": session.setup.variable_names,
-            "options": thaw_options(session.options),
-            "start": start,
-        }), encoding="utf-8")
+        config.write_text(
+            json.dumps(
+                {
+                    "source": base64.b64encode(plugin.source_bytes).decode("ascii"),
+                    "origin": str(plugin.source_path),
+                    "seed": session.seed,
+                    "point_number": session.point_number,
+                    "variable_names": session.setup.variable_names,
+                    "options": thaw_options(session.options),
+                    "start": start,
+                }
+            ),
+            encoding="utf-8",
+        )
         result = subprocess.run(
             [sys.executable, "-m", "jarvis_hep_sampler._check_restart", str(config), str(output)],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if result.returncode:
             detail = (result.stderr or result.stdout).strip()[-4096:]
@@ -390,3 +412,114 @@ __all__ = [
     "reference_stream",
     "run_offline",
 ]
+
+
+def _generation_trace(session, *, checkpoint_at=None):
+    """Conformance target is explicitly a toy Gaussian, never the user's calculator."""
+    import hashlib
+
+    trace, middle = [], None
+    while (batch := session.ask()) is not None:
+        results = [
+            {
+                "id": p["id"],
+                "status": "ok",
+                "logL": float(-0.5 * np.sum(((np.asarray(p["u"]) - 0.5) / 0.2) ** 2)),
+            }
+            for p in batch
+        ]
+        events = session.tell(list(reversed(results)))
+        trace.append(
+            hashlib.sha256(json.dumps([batch, events], sort_keys=True).encode()).hexdigest()
+        )
+        if middle is None and checkpoint_at is not None and session.candidates >= checkpoint_at:
+            middle = (len(trace), session.checkpoint())
+    return {"trace": trace, "checkpoint": session.checkpoint()}, middle
+
+
+def _check_generational(loaded, items, *, seed, budget, names, options, log):
+    from jarvis_hep_sampler.generational import GenerationalSession
+
+    def session():
+        value = GenerationalSession(
+            load_plugin_source(loaded.source_bytes, origin=loaded.source_path),
+            seed=seed,
+            max_evaluations=budget,
+            variable_names=names,
+            options=options,
+            log=log,
+        )
+        value.prepare()
+        return value
+
+    stage = "options/init_state"
+    try:
+        first = session()
+        items.append(CheckItem(stage, True, "options validated; initial JSON state created"))
+        stage = "ask/tell"
+        expected, middle = _generation_trace(first, checkpoint_at=max(1, budget // 2))
+        items.append(
+            CheckItem(
+                stage,
+                True,
+                f"toy Gaussian logL only; {first.candidates} trials, "
+                f"{first.retained} retained; no Opera/calculator executed",
+            )
+        )
+        stage = "repeatability"
+        again, _ = _generation_trace(session())
+        if again != expected:
+            raise ValueError("fresh import did not reproduce toy trace/state")
+        items.append(CheckItem(stage, True, "identical trace/state after fresh import"))
+        stage = "resume"
+        if middle is None:
+            middle = (0, session().checkpoint())
+        offset, checkpoint = middle
+        with tempfile.TemporaryDirectory(prefix="jhs-generation-check-") as directory:
+            config, output = Path(directory) / "input.json", Path(directory) / "output.json"
+            config.write_text(
+                json.dumps(
+                    {
+                        "source": base64.b64encode(loaded.source_bytes).decode("ascii"),
+                        "origin": str(loaded.source_path),
+                        "seed": seed,
+                        "point_number": budget,
+                        "variable_names": names,
+                        "options": thaw_options(first.options),
+                        "checkpoint": checkpoint,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "jarvis_hep_sampler._check_restart",
+                    str(config),
+                    str(output),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if result.returncode:
+                raise ValueError((result.stderr or result.stdout)[-4096:])
+            tail = json.loads(output.read_text())
+        if tail != {"trace": expected["trace"][offset:], "checkpoint": expected["checkpoint"]}:
+            raise ValueError("fresh-process checkpoint restore changed toy trace/state")
+        items.append(
+            CheckItem(stage, True, "JSON barrier checkpoint reproduces tail in fresh process")
+        )
+        stage = "hooks"
+        stats = first.stats(first.candidates, first.retained)
+        first.settings_rows()
+        first.summary_rows(stats)
+        first.stop_reason(stats)
+        first.status(stats)
+        if first.hook_errors:
+            raise ValueError("; ".join(first.hook_errors))
+        items.append(CheckItem(stage, True, "reporting hooks checked"))
+    except (PluginError, ValueError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
+        items.append(CheckItem(stage, False, str(exc)))
+    return CheckReport(loaded.method, tuple(items))

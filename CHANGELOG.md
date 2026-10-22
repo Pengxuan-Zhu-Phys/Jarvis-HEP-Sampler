@@ -9,20 +9,21 @@ available in
 
 ### Added
 
-- An experimental offline `examples/SliceMCMC.py` example implementing
-  random-coordinate slice sampling, with a draft ask/tell driver, explicit
-  terminal feedback and JSON checkpoints at generation barriers. It accepts
-  a user-supplied log-density callback and returns retained chain states
-  separately from trial evaluations. It is not loadable with `jsampler` and
-  does not yet consume real Jarvis-HEP Worker feedback. See the
-  [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md).
-
-- An offline Eggbox Opera card, `examples/SliceMCMC.eggbox.offline.yaml`, and
-  `examples/run_slice_mcmc.py`. The runner uses Jarvis-Operas `helper.eggbox2d`
-  and local HEP mapping/likelihood evaluation with a 20,000 total-trial cap.
-  `--check` validates without sampling; manual runs save retained chain draws,
-  a summary and a final checkpoint separately from the evaluation budget.
-  This card is not accepted by `Jarvis run` and does not enable sampler load.
+- Public `generational` plugins with `GenerationalSession`, read-only generation
+  contexts, `init_state`, `ask`, `tell`, and optional posterior `transitions`.
+  The SDK validates strict JSON state/tags, unit-cube proposals, complete ordered
+  terminal results and barrier checkpoints. Missing scores, malformed results,
+  budget overruns and unbounded empty generations fail explicitly.
+- `examples/SliceMCMC.py` is now a loadable random-coordinate slice sampler.
+  `examples/SliceMCMC.eggbox.task.yaml` runs the real `helper.eggbox2d` Opera
+  through HEP Workers with a global 20,000-trial ceiling. Posterior chain output
+  is separate from trial evaluations. The direct Python demonstration and local
+  `.offline.yaml` companion remain available.
+- `jsampler init --profile generational` creates a working Metropolis template,
+  including repeated chain states for rejected transitions. `jsampler check`
+  checks generational plugins against an explicitly identified toy Gaussian,
+  including determinism and checkpoint restoration in a fresh Python process;
+  it does not execute user card calculators or Operas.
 
 ### Changed
 
@@ -36,9 +37,17 @@ available in
 
 ### Compatibility and upgrade notes
 
-- Jarvis-HEP 2.1.1 and later require this SDK's 1.1.2 release or newer.
+- Jarvis-HEP 2.2.0 requires this SDK's 1.2.0 release or newer.
   Install or upgrade the SDK before loading the example; earlier SDKs reject
   `LatinHypercube` as a reserved name.
+- Host contract 3 adds the generational session interface; plugin API and
+  random-stream protocol remain 1. Native feedback plugins require HEP 2.2.0
+  or newer. Upgrade both packages before loading SliceMCMC. Use its `.task.yaml`
+  with `Jarvis run`; the `.offline.yaml` is for the standalone companion only.
+- Generational Bounds require `max_evaluations`, which counts every proposal,
+  including selection rejects. Retained chain length is a separate algorithm
+  option. Explicit `-inf` is valid zero density; calculation failures carry
+  a separate terminal status and halt SliceMCMC unless `on_failure: reject`.
 - For a new scan, obtain the example files, run
   `jsampler load examples/LatinHypercube.py` (or `Jarvis sampler load`), and
   set `Sampling.Method: LatinHypercube`. Update scripts referring to the old

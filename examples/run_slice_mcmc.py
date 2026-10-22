@@ -1,7 +1,8 @@
 """Run the offline SliceMCMC YAML example using local HEP Operas evaluation.
 
 No Redis, Workers or Jarvis sampler registration is used. This runner is an
-example only, not the future HEP generational adapter or a native task loader.
+optional local companion. For the native Worker workflow, use
+SliceMCMC.eggbox.task.yaml with Jarvis sampler load and Jarvis run.
 """
 
 from __future__ import annotations

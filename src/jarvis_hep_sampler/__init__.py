@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from jarvis_hep_sampler._version import __version__
 
 # Host integration contract; independent of plug-in API_VERSION/stream protocol.
-HOST_CONTRACT_VERSION = 2
+HOST_CONTRACT_VERSION = 3
 
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     # metadata
@@ -56,6 +56,9 @@ _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "load_plugin_file": ("jarvis_hep_sampler.loader", "load_plugin_file"),
     "load_plugin_source": ("jarvis_hep_sampler.loader", "load_plugin_source"),
     "IndependentSession": ("jarvis_hep_sampler.session", "IndependentSession"),
+    "GenerationalSession": ("jarvis_hep_sampler.generational", "GenerationalSession"),
+    "GenerationContext": ("jarvis_hep_sampler.contexts", "GenerationContext"),
+    "GenerationSetupContext": ("jarvis_hep_sampler.contexts", "GenerationSetupContext"),
     # registry and template
     "LoadResult": ("jarvis_hep_sampler.registry", "LoadResult"),
     "RegistryEntry": ("jarvis_hep_sampler.registry", "RegistryEntry"),
@@ -71,6 +74,9 @@ __all__ = [
     "BlockContext",
     "DrawContext",
     "IndependentSession",
+    "GenerationalSession",
+    "GenerationContext",
+    "GenerationSetupContext",
     "LoadResult",
     "LoadedPlugin",
     "LogBackend",
@@ -105,7 +111,14 @@ __all__ = [
 ]
 
 if TYPE_CHECKING:
-    from jarvis_hep_sampler.contexts import BlockContext, DrawContext, SamplerStats, SetupContext
+    from jarvis_hep_sampler.contexts import (
+        BlockContext,
+        DrawContext,
+        GenerationContext,
+        GenerationSetupContext,
+        SamplerStats,
+        SetupContext,
+    )
     from jarvis_hep_sampler.errors import (
         PluginConfigError,
         PluginError,
@@ -114,6 +127,7 @@ if TYPE_CHECKING:
         PluginResumeMismatch,
         RegistryError,
     )
+    from jarvis_hep_sampler.generational import GenerationalSession
     from jarvis_hep_sampler.loader import LoadedPlugin, load_plugin_file, load_plugin_source
     from jarvis_hep_sampler.log import LogBackend, SamplerLog
     from jarvis_hep_sampler.metadata import (

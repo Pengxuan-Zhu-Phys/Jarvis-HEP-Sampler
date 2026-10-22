@@ -63,12 +63,12 @@ def test_structural_errors(write_plugin, text, message):
         load_plugin_file(write_plugin(text))
 
 
-def test_generational_profile_is_recognised_but_not_runnable_yet(write_plugin):
+def test_generational_profile_requires_its_state_machine(write_plugin):
     text = """
 PLUGIN = {"api_version": 1, "method": "Chain", "version": "1",
           "profile": "generational", "state_version": 1}
 """
-    with pytest.raises(PluginLoadError, match="reserved for a later"):
+    with pytest.raises(PluginLoadError, match="needs init_state"):
         load_plugin_file(write_plugin(text))
 
 
@@ -111,3 +111,8 @@ def test_plugin_defined_dataclass_works(write_plugin):
     )
     plugin = load_plugin_file(write_plugin(text))
     assert plugin.module.Plan().upper == 1.0
+
+
+def test_independent_helper_named_transitions_is_not_a_profile_hook(write_plugin):
+    path = write_plugin(source(DRAW) + "\ndef transitions(private_helper): return private_helper\n")
+    assert "transitions" not in load_plugin_file(path).functions

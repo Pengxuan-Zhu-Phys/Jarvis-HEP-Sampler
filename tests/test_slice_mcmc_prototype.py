@@ -9,7 +9,7 @@ import runpy
 import numpy as np
 import pytest
 
-from jarvis_hep_sampler.errors import PluginLoadError
+from jarvis_hep_sampler.errors import PluginError
 from jarvis_hep_sampler.loader import load_plugin_file
 
 from .conftest import EXAMPLES
@@ -32,9 +32,10 @@ def drain(session, *, reverse=False):
     return draws
 
 
-def test_prototype_is_not_advertised_as_a_loadable_plugin():
-    with pytest.raises(PluginLoadError, match="reserved for a later"):
-        load_plugin_file(EXAMPLES / "SliceMCMC.py")
+def test_slice_is_a_loadable_generational_plugin():
+    plugin = load_plugin_file(EXAMPLES / "SliceMCMC.py")
+    assert plugin.metadata.profile == "generational"
+    assert "transitions" in plugin.hooks
 
 
 @pytest.mark.parametrize("target", ["uniform", "gaussian", "beta"])
@@ -88,9 +89,9 @@ def test_interrupted_generation_replays_from_previous_barrier():
         session.tell(feedback(session.ask()))
     checkpoint = session.checkpoint()
     proposals = session.ask()
-    with pytest.raises(RuntimeError, match="committed barrier"):
+    with pytest.raises(PluginError, match="committed barrier"):
         session.checkpoint()
-    with pytest.raises(RuntimeError, match="pending generation"):
+    with pytest.raises(PluginError, match="complete generation"):
         session.ask()
     restored = OfflineSession.restore(checkpoint)
     assert restored.ask() == proposals
@@ -110,7 +111,7 @@ def test_invalid_result_sets_cannot_commit_a_partial_generation(kind):
         rows.append(rows[0])
     else:
         rows[0]["id"] = "not-a-proposal"
-    with pytest.raises(ValueError, match="feedback"):
+    with pytest.raises(PluginError, match="feedback"):
         session.tell(rows)
     assert session.state == original["state"]
     assert session.candidates == 0 and session.generation == 0
@@ -124,7 +125,7 @@ def test_missing_or_invalid_likelihood_is_never_zero_or_an_accepted_state(score)
     batch = session.ask()
     rows = feedback(batch)
     rows[0]["logL"] = score
-    with pytest.raises(ValueError, match="logL"):
+    with pytest.raises(PluginError, match="logL"):
         session.tell(rows)
     assert all(chain["u"] is None for chain in session.state["chains"])
     assert session.generation == 0
@@ -135,7 +136,7 @@ def test_failed_evaluation_halts_without_advancing_state():
     batch = session.ask()
     rows = feedback(batch)
     rows[-1] = {"id": rows[-1]["id"], "status": "failed"}
-    with pytest.raises(RuntimeError, match="evaluation failed"):
+    with pytest.raises(PluginError, match="evaluation failed"):
         session.tell(rows)
     assert all(chain["u"] is None for chain in session.state["chains"])
     assert session.candidates == 0
@@ -164,11 +165,11 @@ def test_slice_trial_limit_halts_instead_of_accepting_an_unfinished_step():
     session.tell([{"id": batch[0]["id"], "status": "ok", "logL": 0.0}])
     batch = session.ask()
     session.tell([{"id": batch[0]["id"], "status": "ok", "logL": -math.inf}])
-    with pytest.raises(RuntimeError, match="no truncated step"):
+    with pytest.raises(PluginError, match="no truncated step"):
         session.ask()
     assert session.state["chains"][0]["moves"] == 0
 
 
 def test_boolean_evaluator_output_is_not_coerced_to_a_log_density():
-    with pytest.raises(RuntimeError, match="evaluation failed"):
+    with pytest.raises(PluginError, match="evaluation failed"):
         run_demo(lambda u: True, max_evaluations=1)

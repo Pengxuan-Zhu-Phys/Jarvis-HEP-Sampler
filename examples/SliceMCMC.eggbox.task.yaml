@@ -1,0 +1,42 @@
+# Load: Jarvis sampler load examples/SliceMCMC.py
+# Run:  Jarvis run examples/SliceMCMC.eggbox.task.yaml
+# GLOBAL trial limit includes all chains, initialization, burn-in and rejects.
+# samples.csv = evaluation cloud; chain.csv = retained posterior transitions.
+Scan:
+  name: slice-mcmc-eggbox
+EnvReqs:
+  V2:
+    workers: 4
+    batch_size: 4
+    store_samples: false
+Sampling:
+  Method: SliceMCMC
+  Bounds:
+    seed: 7
+    max_evaluations: 20000
+    chains: 4
+    steps: 1000
+    burn_in: 200
+    max_trials: 10000
+    on_failure: halt
+  Variables:
+    - name: x
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793} # 10*pi, radians
+    - name: y
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793}
+  LogLikelihood:
+    - {name: LogL, expression: z} # target density proportional to exp(z)
+Operas:
+  Modules:
+    - name: Eggbox
+      operator: helper.eggbox2d
+      call_mode: call
+      input:
+        - {name: x, expression: x}
+        - {name: y, expression: y}
+      output:
+        - {name: z, entry: z}

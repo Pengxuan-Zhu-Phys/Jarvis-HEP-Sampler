@@ -1,0 +1,42 @@
+"""One-chain independent-proposal Metropolis example; replace with your algorithm.
+
+Bounds: {seed: 7, max_evaluations: 1000}. Workers return a log density.
+Rejected transitions deliberately emit the previous position again.
+"""
+import math
+
+PLUGIN = {"api_version": 1, "method": "__METHOD__", "version": "0.1.0",
+          "profile": "generational", "state_version": 1, "statistical": True,
+          "feedback_return": {"mode": "minimal", "include_logl": True}}
+OPTIONS_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
+
+
+def init_state(setup):
+    return {"u": None, "logL": None, "step": 0, "emitted": []}
+
+
+def ask(state, context, rng):
+    state["log_uniform"] = math.log(max(float(rng.random()), 1e-300))
+    state["emitted"] = []
+    return {"state": state, "proposals": [{"u": rng.random(context.dimension).tolist()}]}
+
+
+def tell(state, context, results):
+    result = results[0]
+    if result["status"] == "failed":
+        raise RuntimeError("Worker evaluation failed")
+    score = result["logL"] if result["status"] == "ok" else -math.inf
+    if state["u"] is None:
+        if math.isfinite(score):
+            state.update(u=result["u"], logL=score)
+        return state
+    if state["log_uniform"] < score - state["logL"]:
+        state.update(u=result["u"], logL=score)
+    state["step"] += 1
+    state["emitted"] = [{"chain": 0, "step": state["step"], "u": state["u"],
+                         "logL": state["logL"], "source_id": result["id"]}]
+    return state
+
+
+def transitions(state, context):
+    return state["emitted"]
