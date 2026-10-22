@@ -81,3 +81,6 @@ coverage.xml
 
 # Local algorithm research; never commit or publish this tree.
 /research/
+
+# Generated offline example chains and checkpoints
+/outputs/

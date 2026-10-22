@@ -1,0 +1,39 @@
+# Offline prototype card. Run with run_slice_mcmc.py, not Jarvis run/load.
+# Requires the installed Jarvis-HEP + Jarvis-Operas packages for local evaluation.
+Prototype:
+  name: slice-mcmc-eggbox
+  # Total trial budget across ALL chains, including initialization and warmup.
+  # Retained posterior draws will be fewer than this number.
+  max_evaluations: 20000
+  output: ../outputs/slice-mcmc-eggbox
+Sampling:
+  Method: SliceMCMC
+  Bounds:
+    seed: 7
+    chains: 4
+    steps: 1000       # Desired retained transitions per chain; budget wins.
+    burn_in: 200      # Discarded transitions per chain.
+    max_trials: 10000
+    on_failure: halt
+  Variables:
+    - name: x
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793}  # 10*pi radians
+    - name: y
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793}
+  LogLikelihood:
+    # The Eggbox response z is used as logL, so the target is proportional to exp(z).
+    - {name: LogL, expression: z}
+Operas:
+  Modules:
+    - name: Eggbox
+      operator: helper.eggbox2d
+      call_mode: call
+      input:
+        - {name: x, expression: x}
+        - {name: y, expression: y}
+      output:
+        - {name: z, entry: z}

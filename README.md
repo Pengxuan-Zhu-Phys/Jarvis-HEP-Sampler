@@ -148,6 +148,25 @@ counts, a stop reason and a JSON checkpoint. Rejected trials are evaluations,
 not posterior draws. Evaluation failures halt by default; `on_failure: reject`
 is an explicit alternative that can change the target distribution.
 
+The Opera Eggbox example has an offline YAML card with a **20,000 total trial**
+ceiling (initialization, warmup and rejected trials all count):
+
+```bash
+# Validate and resolve the Opera without drawing any samples:
+python examples/run_slice_mcmc.py examples/SliceMCMC.eggbox.offline.yaml --check
+# Run manually when ready:
+python examples/run_slice_mcmc.py examples/SliceMCMC.eggbox.offline.yaml
+```
+
+This runner requires installed Jarvis-HEP and Jarvis-Operas. It calls the real
+`helper.eggbox2d` Opera locally, maps x/y onto `[0, 10*pi]`, and uses `z` as
+`logL`. It writes `chain.csv` (retained chain states), `summary.json` and a final
+`checkpoint.json` to `outputs/slice-mcmc-eggbox/`. The output path is resolved
+relative to the YAML; `--output` selects a new directory for another run.
+A budget stop can leave fewer than the requested 1,000 retained transitions
+per chain. The offline runner does not provide a checkpoint-resume command.
+The `Prototype` YAML section belongs to this runner, not the native HEP schema.
+
 This is an **offline prototype**, not a loadable sampler: `jsampler load` and
 `check` still reject `generational`, and HEP cannot run this example yet.
 The [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md)

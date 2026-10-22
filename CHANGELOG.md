@@ -17,6 +17,13 @@ available in
   does not yet consume real Jarvis-HEP Worker feedback. See the
   [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md).
 
+- An offline Eggbox Opera card, `examples/SliceMCMC.eggbox.offline.yaml`, and
+  `examples/run_slice_mcmc.py`. The runner uses Jarvis-Operas `helper.eggbox2d`
+  and local HEP mapping/likelihood evaluation with a 20,000 total-trial cap.
+  `--check` validates without sampling; manual runs save retained chain draws,
+  a summary and a final checkpoint separately from the evaluation budget.
+  This card is not accepted by `Jarvis run` and does not enable sampler load.
+
 ### Changed
 
 - Provide `LatinHypercube` as an external sampler in
