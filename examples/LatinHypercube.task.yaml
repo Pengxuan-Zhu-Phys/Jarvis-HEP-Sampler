@@ -1,4 +1,4 @@
-# Complete native Jarvis-HEP demo card; load MyLatinHypercube.py first.
+# Complete native Jarvis-HEP demo card; load LatinHypercube.py first.
 Scan:
   name: sampler-lhs-demo
 EnvReqs:
@@ -6,7 +6,7 @@ EnvReqs:
     workers: 2
     batch_size: 4
 Sampling:
-  Method: MyLatinHypercube
+  Method: LatinHypercube
   Bounds:
     seed: 7
     point_number: 32

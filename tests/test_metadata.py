@@ -46,7 +46,7 @@ def test_builtin_shaped_names_are_valid(name):
 def test_reserved_method_names_are_the_documented_builtin_catalog():
     assert RESERVED_METHOD_NAMES == frozenset({
         "AMMCMC", "AdaptiveBridson", "Bridson", "CSV", "DEMCMC", "DRAM", "Dynesty",
-        "EnsembleMCMC", "Grid", "LatinHypercube", "MCMC", "MultiNest", "PTEnsemble",
+        "EnsembleMCMC", "Grid", "MCMC", "MultiNest", "PTEnsemble",
         "PTMCMC", "Random", "ToyMCMC",
     })
 

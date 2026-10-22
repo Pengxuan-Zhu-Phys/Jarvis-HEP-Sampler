@@ -22,7 +22,7 @@ SUPPORTED_PROFILES = (INDEPENDENT,)
 # Same shape as every built-in Sampling.Method name (Random, AdaptiveBridson, ...).
 METHOD_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,63}$")
 
-# Jarvis-HEP's built-in and shipped plug-in methods share one reserved namespace.
+# Jarvis-HEP's built-in methods share one reserved namespace.
 # External plug-ins may never claim these names, regardless of letter case.
 RESERVED_METHOD_NAMES = frozenset({
     "AMMCMC",
@@ -34,7 +34,6 @@ RESERVED_METHOD_NAMES = frozenset({
     "Dynesty",
     "EnsembleMCMC",
     "Grid",
-    "LatinHypercube",
     "MCMC",
     "MultiNest",
     "PTEnsemble",

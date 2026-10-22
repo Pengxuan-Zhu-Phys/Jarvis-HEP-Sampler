@@ -43,10 +43,10 @@ This package does not import Jarvis-HEP, Redis or Portal. `jsampler check --card
 
 ## Complete package installation
 
-Published package: Version 1.1.1. Install from PyPI:
+Source candidate: Version 1.1.2. After publication, install from PyPI:
 
 ```bash
-python -m pip install "Jarvis-HEP-Sampler==1.1.1"
+python -m pip install "Jarvis-HEP-Sampler==1.1.2"
 ```
 
 From this repository:
@@ -68,7 +68,7 @@ import numpy as np
 
 PLUGIN = {
     "api_version": 1,
-    "method": "MyLatinHypercube",
+    "method": "LatinHypercube",
     "version": "0.1.0",
     "profile": "independent",
 }
@@ -94,7 +94,7 @@ def draw(context, rng, plan):
 
 ```yaml
 Sampling:
-  Method: MyLatinHypercube
+  Method: LatinHypercube
   Variables:
     - name: mass
       distribution: {type: Flat, parameters: {min: 100.0, max: 1000.0}}
@@ -106,16 +106,21 @@ Sampling:
 
 The full contract is in [Plug-in authoring](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/PLUGIN_AUTHORING.md).
 
+`LatinHypercube` is an external example in this SDK. Jarvis-HEP does not bundle it;
+load the file before using `Sampling.Method: LatinHypercube`. The algorithm and
+`centered` option are unchanged. Older SDK releases reserve this name; use the
+SDK 1.1.2 or newer.
+
 A complete runnable card is provided in
-[examples/MyLatinHypercube.task.yaml](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/MyLatinHypercube.task.yaml).
+[examples/LatinHypercube.task.yaml](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/LatinHypercube.task.yaml).
 It uses Jarvis-HEP's bundled Eggbox demonstration operator:
 
 ```bash
-jsampler check examples/MyLatinHypercube.py --card examples/MyLatinHypercube.task.yaml
-jsampler load examples/MyLatinHypercube.py
-Jarvis validate examples/MyLatinHypercube.task.yaml
-Jarvis check examples/MyLatinHypercube.task.yaml
-Jarvis run examples/MyLatinHypercube.task.yaml
+jsampler check examples/LatinHypercube.py --card examples/LatinHypercube.task.yaml
+jsampler load examples/LatinHypercube.py
+Jarvis validate examples/LatinHypercube.task.yaml
+Jarvis check examples/LatinHypercube.task.yaml
+Jarvis run examples/LatinHypercube.task.yaml
 ```
 
 `jsampler check` accepts a sampler file only and does not need `load` first. It checks the method name before options schema, `prepare` or drawing points. A reserved-name failure returns exit 2; algorithm output or repeatability failures return exit 1. For a loaded method, use `jsampler info <Method>` to find its source file, then check that file. `Jarvis check` is the calculator smoke: its identity, bound source and checkpoint stay under `DATABASE/test` and `checkpoints/<scan>/<Method>/check/`, and the formal scan's science database and resume checkpoint stay in place.
@@ -125,6 +130,29 @@ The command-line layout, errors, exit codes and JSON format follow the [Jarvis C
 Reloading the same method updates future scans. Removing the registration
 preserves an existing scan's bound source and its normal `Jarvis run ... --resume`
 workflow.
+
+## Experimental feedback MCMC example
+
+[`examples/SliceMCMC.py`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/SliceMCMC.py)
+implements random-coordinate slice sampling with an offline draft ask/tell driver:
+
+```bash
+python examples/SliceMCMC.py
+```
+
+The example uses a truncated Gaussian log density by default. Its `run_demo`
+function accepts a `loglikelihood(u)` callback, `selection`, a total
+`max_evaluations` budget, and options `chains`, `steps`, `burn_in`, `max_trials`
+and `on_failure`. It returns retained chain states after warmup, evaluation
+counts, a stop reason and a JSON checkpoint. Rejected trials are evaluations,
+not posterior draws. Evaluation failures halt by default; `on_failure: reject`
+is an explicit alternative that can change the target distribution.
+
+This is an **offline prototype**, not a loadable sampler: `jsampler load` and
+`check` still reject `generational`, and HEP cannot run this example yet.
+The [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md)
+describes post-ask state, terminal results, LogLikelihood transport, chain
+output and the HEP adapter work needed before enabling that profile.
 
 ## Host integration
 
@@ -181,8 +209,8 @@ Record changes in `CHANGELOG.md`, then run from this checkout (replace the
 example version with the intended release):
 
 ```bash
-./jhsrel 1.1.1 --dry
-./jhsrel 1.1.1
+./jhsrel 1.1.2 --dry
+./jhsrel 1.1.2
 ```
 
 `--dry` performs read-only source and release-note checks. The normal command

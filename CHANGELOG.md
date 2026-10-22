@@ -5,6 +5,42 @@ Release history of the `Jarvis-HEP-Sampler` distribution (import package
 available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
+## Unreleased
+
+### Added
+
+- An experimental offline `examples/SliceMCMC.py` example implementing
+  random-coordinate slice sampling, with a draft ask/tell driver, explicit
+  terminal feedback and JSON checkpoints at generation barriers. It accepts
+  a user-supplied log-density callback and returns retained chain states
+  separately from trial evaluations. It is not loadable with `jsampler` and
+  does not yet consume real Jarvis-HEP Worker feedback. See the
+  [feedback MCMC design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md).
+
+### Changed
+
+- Provide `LatinHypercube` as an external sampler in
+  [`examples/LatinHypercube.py`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/LatinHypercube.py),
+  with a complete Eggbox task card in `examples/LatinHypercube.task.yaml`.
+  These replace `MyLatinHypercube.py` and `MyLatinHypercube.task.yaml`.
+- Remove `LatinHypercube` from the reserved method names. Its method name,
+  plug-in version, sampling algorithm, seed streams and `centered` option
+  match the former sampler bundled with Jarvis-HEP.
+
+### Compatibility and upgrade notes
+
+- Jarvis-HEP 2.1.1 and later require this SDK's 1.1.2 release or newer.
+  Install or upgrade the SDK before loading the example; earlier SDKs reject
+  `LatinHypercube` as a reserved name.
+- For a new scan, obtain the example files, run
+  `jsampler load examples/LatinHypercube.py` (or `Jarvis sampler load`), and
+  set `Sampling.Method: LatinHypercube`. Update scripts referring to the old
+  `MyLatinHypercube` example paths and method name.
+- Existing bound scans keep their saved source and identity. Resume them
+  with `Jarvis run <card> --resume`; do not rewrite their method, saved source
+  or checkpoint to point at this example. Existing registrations named
+  `MyLatinHypercube` remain valid.
+
 ## 1.1.1 — 2026-10-18
 
 ### Fixed

@@ -55,7 +55,7 @@ def test_generated_template_conforms(tmp_path):
 @pytest.mark.parametrize("centered", [False, True])
 def test_latin_hypercube_example(centered):
     run = run_offline(
-        EXAMPLES / "MyLatinHypercube.py",
+        EXAMPLES / "LatinHypercube.py",
         variable_names=["mass", "coupling", "mixing"],
         point_number=200,
         seed=7,
@@ -66,7 +66,7 @@ def test_latin_hypercube_example(centered):
         assert sorted(column) == list(range(200))
     assert run.settings_rows == [("centered", centered)]
     assert run.stop_reason == "point_number reached"
-    assert_conforms(EXAMPLES / "MyLatinHypercube.py", dimension=2, options={"centered": centered})
+    assert_conforms(EXAMPLES / "LatinHypercube.py", dimension=2, options={"centered": centered})
 
 
 def test_reference_stream_with_selection_and_resume(uniform_plugin):

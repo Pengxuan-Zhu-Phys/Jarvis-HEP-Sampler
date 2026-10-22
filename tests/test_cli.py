@@ -69,9 +69,9 @@ def test_init_load_list_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture
 
 
 def test_check_card_reads_task_yaml(capsys: pytest.CaptureFixture[str]) -> None:
-    plugin = ROOT / "examples" / "MyLatinHypercube.py"
-    card = ROOT / "examples" / "MyLatinHypercube.task.yaml"
-    report = SimpleNamespace(method="MyLatinHypercube", ok=True, rows=lambda: [])
+    plugin = ROOT / "examples" / "LatinHypercube.py"
+    card = ROOT / "examples" / "LatinHypercube.task.yaml"
+    report = SimpleNamespace(method="LatinHypercube", ok=True, rows=lambda: [])
     with patch("jarvis_hep_sampler.testing.check_plugin", return_value=report) as checker:
         assert main(["check", str(plugin), "--card", str(card)]) == 0
     kwargs = checker.call_args.kwargs
@@ -80,6 +80,22 @@ def test_check_card_reads_task_yaml(capsys: pytest.CaptureFixture[str]) -> None:
     assert kwargs["point_number"] == 32
     assert kwargs["options"] == {"centered": True}
     assert "CARD OVERRIDES" in capsys.readouterr().out
+
+
+def test_latin_hypercube_example_loads_as_an_external_sampler(capsys):
+    plugin = ROOT / "examples" / "LatinHypercube.py"
+    card = ROOT / "examples" / "LatinHypercube.task.yaml"
+    assert main(["check", str(plugin), "--card", str(card), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert main(["load", str(plugin), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["method"] == "LatinHypercube"
+    assert main(["list", "--json"]) == 0
+    assert [row["method"] for row in json.loads(capsys.readouterr().out)["samplers"]] == [
+        "LatinHypercube"
+    ]
+    assert main(["remove", "LatinHypercube", "--yes", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert plugin.is_file()
 
 
 def test_json_is_plain(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
