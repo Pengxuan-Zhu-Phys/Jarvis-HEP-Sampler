@@ -9,6 +9,11 @@ available in
 
 ### Added
 
+- SliceMCMC 1.0.1 reports initialized chains, warmup transitions, retained/target
+  transitions and bounded per-chain progress through the existing settings,
+  status and summary hooks. The sampling algorithm and state format are unchanged;
+  existing scans continue to use their saved source copies.
+
 - Public `generational` plugins with `GenerationalSession`, read-only generation
   contexts, `init_state`, `ask`, `tell`, and optional posterior `transitions`.
   The SDK validates strict JSON state/tags, unit-cube proposals, complete ordered

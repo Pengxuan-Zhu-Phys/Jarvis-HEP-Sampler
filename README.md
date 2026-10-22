@@ -177,6 +177,19 @@ calculators. `Jarvis run` provides the real Worker feedback path. The direct
 `python examples/SliceMCMC.py` demonstration and the separate `.offline.yaml`
 runner remain optional local companions; the `.task.yaml` above is the native card.
 
+`sampler.log` shows proposal-budget progress and an algorithm summary at startup,
+every 60 seconds and on exit. SliceMCMC reports initialization, discarded warmup
+and retained transitions per chain separately. The budget percentage does not
+measure convergence. Monitor readers use a cached snapshot.
+
+The StateSaver is owned by HEP: the SDK supplies JSON state at complete barriers.
+`EnvReqs.V2.checkpoint.heartbeat` (default 30 seconds) controls disk snapshots.
+Archive confirmation and chain fsync also occur at bounded 256-evaluation windows,
+without writing a checkpoint file at each window. Start, finish and interruption
+use the same host checkpoint path. Save records include the actual saved proposal,
+generation, retained count and chain byte cursor. Disable disk snapshots with
+`EnvReqs.V2.checkpoint.enabled: false`.
+
 HEP checkpoints use the scan's bound source, scientific settings, durable
 archive prefix and chain byte cursor/checksum. An unfinished generation replays
 with identical proposal IDs and UUIDs; recovery removes uncommitted chain rows.

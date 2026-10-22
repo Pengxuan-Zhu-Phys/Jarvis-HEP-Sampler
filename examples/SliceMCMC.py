@@ -24,7 +24,7 @@ from jarvis_hep_sampler import GenerationalSession, load_plugin_file
 PLUGIN = {
     "api_version": 1,
     "method": "SliceMCMC",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "profile": "generational",
     "state_version": 1,
     "statistical": True,
@@ -163,6 +163,49 @@ def stop_reason(state, stats):
     if all(chain["moves"] >= target for chain in state["chains"]):
         return "chains complete"
     return "evaluation budget reached" if stats.candidates >= stats.point_number else None
+
+
+def status(state, stats):
+    """Small monitoring snapshot; trial throughput is not MCMC acceptance."""
+    chains = state["chains"]
+    burn, target = state["burn_in"], state["steps"]
+    moves = [chain["moves"] for chain in chains]
+    return {
+        "chains": len(chains),
+        "initialized": sum(chain["u"] is not None for chain in chains),
+        "warmup_done": sum(min(value, burn) for value in moves),
+        "warmup_total": burn * len(chains),
+        "retained": sum(max(0, value - burn) for value in moves),
+        "retained_target": target * len(chains),
+        "completed_chains": sum(value >= burn + target for value in moves),
+        "moves": sum(moves),
+    }
+
+
+def settings_rows(setup, state):
+    return [("chains", len(state["chains"])), ("steps", state["steps"]),
+            ("burn_in", state["burn_in"]), ("max_trials", state["max_trials"]),
+            ("on_failure", state["on_failure"])]
+
+
+def summary_rows(state, stats):
+    info = status(state, stats)
+    rows = [("initialized chains", f"{info['initialized']} / {info['chains']}"),
+            ("warmup transitions", f"{info['warmup_done']} / {info['warmup_total']}"),
+            ("retained transitions", f"{info['retained']} / {info['retained_target']}"),
+            ("completed chains", info["completed_chains"])]
+    for index, chain in enumerate(state["chains"][:16]):
+        moves = chain["moves"]
+        if chain["u"] is None:
+            detail = "initializing"
+        elif moves < state["burn_in"]:
+            detail = f"warmup {moves}/{state['burn_in']}"
+        else:
+            detail = f"retained {moves - state['burn_in']}/{state['steps']}"
+        rows.append((f"chain {index}", detail))
+    if len(state["chains"]) > 16:
+        rows.append(("additional chains", len(state["chains"]) - 16))
+    return rows
 
 
 class OfflineSession(GenerationalSession):
