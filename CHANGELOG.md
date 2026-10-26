@@ -41,11 +41,11 @@ available in
 
 ### Compatibility and upgrade notes
 
-- Jarvis-HEP 2.2.0 requires this SDK's 1.2.0 release or newer.
+- Jarvis-HEP 2.1.1 requires this SDK's 1.2.0 release or newer.
   Install or upgrade the SDK before loading the example; earlier SDKs reject
   `LatinHypercube` as a reserved name.
 - Host contract 3 adds the generational session interface; plugin API and
-  random-stream protocol remain 1. Native feedback plugins require HEP 2.2.0
+  random-stream protocol remain 1. Native feedback plugins require HEP 2.1.1
   or newer. Upgrade both packages before loading SliceMCMC. Use its `.task.yaml`
   with `Jarvis run`; the `.offline.yaml` is for the standalone companion only.
 - Generational Bounds require `max_evaluations`, which counts every proposal,

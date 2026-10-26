@@ -145,7 +145,7 @@ Jarvis run examples/SliceMCMC.eggbox.task.yaml
 Jarvis run examples/SliceMCMC.eggbox.task.yaml --resume
 ```
 
-Use Jarvis-HEP 2.2.0 and SDK 1.2.0 or newer. The **20,000 global trial limit**
+Use Jarvis-HEP 2.1.1 and SDK 1.2.0 or newer. The **20,000 global trial limit**
 (`Sampling.Bounds.max_evaluations`) includes initialization, burn-in, rejected
 trials and selection rejects across all chains. The requested 1,000 retained
 transitions per chain may not finish before that limit. `steps` means retained
