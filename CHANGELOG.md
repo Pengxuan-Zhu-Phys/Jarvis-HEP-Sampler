@@ -5,8 +5,7 @@ Release history of the `Jarvis-HEP-Sampler` distribution (import package
 available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
-## Unreleased
-
+## 1.2.0 — 2026-10-27
 ### Added
 
 - SliceMCMC 1.0.1 reports initialized chains, warmup transitions, retained/target
