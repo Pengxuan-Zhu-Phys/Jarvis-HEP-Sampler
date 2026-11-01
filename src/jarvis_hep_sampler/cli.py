@@ -329,6 +329,8 @@ def main(
 ) -> int:
     """Run ``jsampler``. ``argv`` defaults to ``sys.argv[1:]``."""
     args = list(sys.argv[1:] if argv is None else argv)
+    if "-V" in args and set(args) <= {"-v", "-V", "--version", "--json"}:
+        args = ["-v" if arg == "-V" else arg for arg in args]
     parser = build_parser(
         prog, command_help=command_help, command_description=command_description,
     )
