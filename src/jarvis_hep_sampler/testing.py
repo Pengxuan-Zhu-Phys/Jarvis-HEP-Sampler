@@ -491,6 +491,7 @@ def _check_generational(loaded, items, *, seed, budget, names, options, log):
         first.summary_rows(stats)
         first.stop_reason(stats)
         first.status(stats)
+        first.best_fit()
         if first.hook_errors:
             raise ValueError("; ".join(first.hook_errors))
         items.append(CheckItem(stage, True, "reporting hooks checked"))

@@ -47,6 +47,7 @@ class GenerationalSession(IndependentSession):
     ask(state, context, rng) -> {state, proposals: [{u, tag}]} | None
     tell(post_ask_state, context, ordered_results) -> JSON state
     transitions(state, context) -> [{chain, step, u, logL, source_id?}] (optional)
+    best_fit(state) -> {logL, u, physical} | None (optional)
 
     State arguments are isolated copies. ID, u and tag in results always come
     from the original ask, never from an evaluator's untrusted replacement.
@@ -330,6 +331,38 @@ class GenerationalSession(IndependentSession):
         self._empty_generations, self.retained = data["empty_generations"], data["retained"]
         self.finished = data["finished"]
         self._pending = self._asked_state = None
+
+    def best_fit(self) -> dict[str, Any] | None:
+        """Return a named best-fit point from the committed sampler state."""
+        if self.plugin.function("best_fit") is None:
+            return None
+        if not self.prepared or self._pending is not None:
+            raise PluginOutputError("best_fit requires a committed state", method=self.method)
+        result = self._json(self._invoke("best_fit", self.state), limit=MAX_TAG_BYTES)
+        if result is None:
+            return None
+        if not isinstance(result, dict) or set(result) != {"logL", "u", "physical"}:
+            raise PluginOutputError(
+                "best_fit must return {logL, u, physical} or None", method=self.method
+            )
+        if type(result["logL"]) not in (int, float):
+            raise PluginOutputError("best_fit logL must be a finite number", method=self.method)
+        u = check_point(result["u"], dimension=self.dimension, method=self.method)
+        physical = result["physical"]
+        if physical is not None and (
+            not isinstance(physical, list)
+            or len(physical) != self.dimension
+            or any(type(value) not in (int, float) for value in physical)
+        ):
+            raise PluginOutputError(
+                "best_fit physical must be a finite coordinate vector or None", method=self.method
+            )
+        names = self.setup.variable_names
+        return {
+            "logL": result["logL"],
+            "unit_coordinates": dict(zip(names, u.tolist(), strict=True)),
+            "parameters": dict(zip(names, physical, strict=True)) if physical is not None else None,
+        }
 
     def stop_reason(self, stats):
         reason = self._call_hook(

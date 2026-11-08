@@ -59,6 +59,7 @@ _ARGUMENTS = {
     "stop_reason": "(plan, stats)",
     "status": "(plan, stats)",
     "transitions": "(state, context)",
+    "best_fit": "(state)",
 }
 
 
@@ -199,7 +200,7 @@ def _inspect_module(
 
     wanted = {**PROFILE_FUNCTIONS[metadata.profile], **OPTIONAL_HOOKS}
     if metadata.profile == GENERATIONAL:
-        wanted["transitions"] = 2
+        wanted.update(transitions=2, best_fit=1)
     functions: dict[str, Callable[..., Any]] = {}
     for name, arity in wanted.items():
         if name not in namespace:

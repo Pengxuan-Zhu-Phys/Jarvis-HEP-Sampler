@@ -139,6 +139,24 @@ def test_empty_generations_have_a_finite_guard():
     assert s.candidates == 0
 
 
+@pytest.mark.parametrize(
+    "point",
+    [
+        '{"logL": True, "u": [0, 1], "physical": None}',
+        '{"logL": 0, "u": [0, 2], "physical": None}',
+        '{"logL": 0, "u": [0, 1], "physical": [2]}',
+        '{"logL": 0, "u": [0, 1], "physical": [2, float("inf")]}',
+    ],
+)
+def test_best_fit_rejects_invalid_score_and_coordinates(point):
+    s = session(
+        BASE + "\ndef ask(state, context, rng): return None\n"
+        f"def best_fit(state): return {point}\n"
+    )
+    with pytest.raises(PluginOutputError):
+        s.best_fit()
+
+
 def test_plugin_mutation_does_not_change_committed_state():
     source = (
         BASE

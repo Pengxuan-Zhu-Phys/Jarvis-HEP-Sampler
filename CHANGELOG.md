@@ -13,6 +13,10 @@ available in
   numerical NumPy arrays, and invokes the restore hook in a fresh session.
 - Show `supports_checkpoint` in sampler info. The offline checker skips resume
   for plugins without hooks and checks the resumed tail when hooks are present.
+- Generational plugins can provide `best_fit(state)` to report a best point
+  from committed state. The session validates its score and coordinates, and
+  `jsampler check` checks the optional hook.
+- Accept `-V` as an alias for `--version`.
 - Provide host contract 4 for the HEP checkpoint process integration.
 
 ## 1.2.0 — 2026-10-27
