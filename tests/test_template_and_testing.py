@@ -164,6 +164,10 @@ import os
 PLUGIN = {"api_version":1,"method":"ProcessLocal","version":"1","profile":"independent"}
 def draw(context, rng, plan):
     return [os.getpid() / 1e9] * context.dimension
+def checkpoint(state):
+    return {}
+def resume(setup, saved):
+    return None
 ''', "ProcessLocal.py")
     report = check_plugin(path, dimension=1, point_number=5)
     assert [item.name for item in report.failures()] == ["resume"]
@@ -233,3 +237,39 @@ def test_format_table_matches_the_jarvis_layout():
         "key        | 1",
         "longer key | v",
     ]
+
+
+def test_optional_hooks_restore_array_plan_without_prepare(write_plugin):
+    from jarvis_hep_sampler import IndependentSession, load_plugin_file
+    from jarvis_hep_sampler.errors import PluginLoadError
+
+    source = """
+import numpy as np
+PLUGIN = {"api_version": 1, "method": "ArrayPlan", "version": "1", "profile": "independent"}
+def prepare(setup):
+    return {"points": setup.rng().random((setup.point_number, setup.dimension))}
+def draw(context, rng, plan):
+    return plan["points"][context.candidate_index]
+def checkpoint(state):
+    return state
+def resume(setup, saved):
+    return saved
+"""
+    plugin = load_plugin_file(write_plugin(source, "ArrayPlan.py"))
+    fresh = IndependentSession(plugin, seed=7, point_number=7, variable_names=["x"])
+    fresh.prepare()
+    point = fresh.point(4)
+    snapshot = fresh.checkpoint()
+    fresh.plan["points"][:] = 0
+    resumed = IndependentSession(plugin, seed=7, point_number=7, variable_names=["x"])
+    resumed.restore(snapshot)
+    np.testing.assert_array_equal(resumed.point(4), point)
+    resumed.plan["points"][:] = 0
+    np.testing.assert_array_equal(snapshot["state"]["points"][4], point)
+
+    path = write_plugin(source.split("def resume")[0], "Incomplete.py")
+    with pytest.raises(PluginLoadError, match="define both checkpoint"):
+        load_plugin_file(path)
+    bad = source.replace("return state", "return {'object': object()}")
+    report = check_plugin(write_plugin(bad, "InvalidSnapshot.py"), dimension=1)
+    assert [item.name for item in report.failures()] == ["resume"]

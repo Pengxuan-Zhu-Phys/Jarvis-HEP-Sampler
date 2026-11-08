@@ -45,3 +45,8 @@ def draw(context: DrawContext, rng: np.random.Generator, plan) -> np.ndarray:
 # def summary_rows(plan, stats): return []
 # def stop_reason(plan, stats): return None
 # def status(plan, stats): return {}
+
+
+# Optional checkpoint support for a dict plan or state. Define both hooks.
+# def checkpoint(state): return dict(state)
+# def resume(setup, saved): return saved

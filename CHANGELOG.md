@@ -5,6 +5,16 @@ Release history of the `Jarvis-HEP-Sampler` distribution (import package
 available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
+## 1.2.1
+
+- Add optional `checkpoint(state)` and `resume(setup, saved)` hooks to both
+  sampler profiles. Define both for resumable scans, or omit both for ordinary
+  runs. The SDK validates and copies checkpoint dictionaries, including
+  numerical NumPy arrays, and invokes the restore hook in a fresh session.
+- Show `supports_checkpoint` in sampler info. The offline checker skips resume
+  for plugins without hooks and checks the resumed tail when hooks are present.
+- Provide host contract 4 for the HEP checkpoint process integration.
+
 ## 1.2.0 — 2026-10-27
 ### Added
 

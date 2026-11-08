@@ -43,10 +43,10 @@ This package does not import Jarvis-HEP, Redis or Portal. `jsampler check --card
 
 ## Complete package installation
 
-Source candidate: Version 1.2.0. After publication, install from PyPI:
+Source candidate: Version 1.2.1. After publication, install from PyPI:
 
 ```bash
-python -m pip install "Jarvis-HEP-Sampler==1.2.0"
+python -m pip install "Jarvis-HEP-Sampler==1.2.1"
 ```
 
 From this repository:
@@ -123,7 +123,7 @@ Jarvis check examples/LatinHypercube.task.yaml
 Jarvis run examples/LatinHypercube.task.yaml
 ```
 
-`jsampler check` accepts a sampler file only and does not need `load` first. It checks the method name before options schema, `prepare` or drawing points. A reserved-name failure returns exit 2; algorithm output or repeatability failures return exit 1. For a loaded method, use `jsampler info <Method>` to find its source file, then check that file. `Jarvis check` is the calculator smoke: its identity, bound source and checkpoint stay under `DATABASE/test` and `checkpoints/<scan>/<Method>/check/`, and the formal scan's science database and resume checkpoint stay in place.
+`jsampler check` accepts a sampler file only and does not need `load` first. It checks the method name before options schema, `prepare` or drawing points. A reserved-name failure returns exit 2; algorithm output or repeatability failures return exit 1. For a loaded method, use `jsampler info <Method>` to find its source file, then check that file. `Jarvis check` is the calculator smoke: its identity and bound source stay under `DATABASE/test` and `checkpoints/<scan>/<Method>/check/`, and the formal scan's science database and resume checkpoint stay in place.
 
 The command-line layout, errors, exit codes and JSON format follow the [Jarvis CLI design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Ecosystem/JARVIS_CLI_DESIGN.md).
 
@@ -145,14 +145,17 @@ Jarvis run examples/SliceMCMC.eggbox.task.yaml
 Jarvis run examples/SliceMCMC.eggbox.task.yaml --resume
 ```
 
-Use Jarvis-HEP 2.1.1 and SDK 1.2.0 or newer. The **20,000 global trial limit**
+Use the HEP runtime with host contract 4 and SDK 1.2.1 or newer for the checkpoint example. The **20,000 global trial limit**
 (`Sampling.Bounds.max_evaluations`) includes initialization, burn-in, rejected
 trials and selection rejects across all chains. The requested 1,000 retained
 transitions per chain may not finish before that limit. `steps` means retained
 transitions per chain; `burn_in` is discarded per chain. Evaluation failures halt
 by default. `on_failure: reject` explicitly treats failed regions as zero density.
 
-Workers execute the Opera and return real LogLikelihood values to `tell`.
+Workers execute the Opera and evaluate `Sampling.LogLikelihood` in card order.
+An expression named `LogL` supplies the total. Otherwise the Worker sums the
+terms. `tell` receives the total as `logL`, with `-inf` for valid zero density
+and `None` for failed or selection-rejected evaluations.
 `DATABASE/samples.csv` contains the evaluation cloud, including rejected trials
 and burn-in. **`DATABASE/chain.csv` contains posterior transitions only**, with
 chain/step, generation, source UUID, unit/physical coordinates and logL.
@@ -182,23 +185,36 @@ every 60 seconds and on exit. SliceMCMC reports initialization, discarded warmup
 and retained transitions per chain separately. The budget percentage does not
 measure convergence. Monitor readers use a cached snapshot.
 
-The StateSaver is owned by HEP: the SDK supplies JSON state at complete barriers.
-`EnvReqs.V2.checkpoint.heartbeat` (default 30 seconds) controls disk snapshots.
-Archive confirmation and chain fsync also occur at bounded 256-evaluation windows,
-without writing a checkpoint file at each window. Start, finish and interruption
-use the same host checkpoint path. Save records include the actual saved proposal,
-generation, retained count and chain byte cursor. Disable disk snapshots with
-`EnvReqs.V2.checkpoint.enabled: false`.
+## Optional checkpoint support
 
-HEP checkpoints use the scan's bound source, scientific settings, durable
-archive prefix and chain byte cursor/checksum. An unfinished generation replays
-with identical proposal IDs and UUIDs; recovery removes uncommitted chain rows.
-See the [feedback MCMC contract](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/FEEDBACK_MCMC_DESIGN.md)
-for protocol and recovery details.
+Either profile can run with just its sampling functions. To support resume,
+define both hooks:
+
+```python
+def checkpoint(state):
+    return dict(state)
+
+def resume(setup, saved):
+    return saved
+```
+
+These hooks suit a state that already consists of supported data. For an
+independent sampler, the argument and return value are the plan passed to
+`draw`. For a generational sampler, they represent its committed algorithm
+state. Return all fields that affect future sampling. The dictionary can hold
+plain data and numerical NumPy arrays. The framework handles the cursor,
+source identity, file path and write schedule.
+
+`jsampler info` shows checkpoint capability. `jsampler check` skips the
+resume check for plugins without hooks and verifies the resumed tail in a
+fresh process for plugins with hooks. HEP writes enabled checkpoints to
+`runtime.pickle`. Generation snapshots follow complete `tell` calls and
+reference the saved prefix of `chain.csv`. See the
+[checkpoint contract](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/CHECKPOINT_DESIGN.md).
 
 ## Host integration
 
-`HOST_CONTRACT_VERSION = 3` adds generational execution to the host-facing interface;
+`HOST_CONTRACT_VERSION = 4` provides optional checkpoint and resume hooks to the host;
 plug-in `API_VERSION` and the stream protocol remain 1. `check_method_name` and
 `parse_metadata` validate syntax and structure. External `init`, registry `load`
 and `check_plugin` apply `check_external_method_name`; generic loaders accept
@@ -237,7 +253,7 @@ SamplerRegistry().load(path)                             # jsampler load
 
 ## Status
 
-Alpha. API version 1 supports the independent execution contract; generational metadata reserves a future profile, whose running state/feedback contract remains under design. This release runs `independent` plug-ins; `generational` (feedback samplers) arrives in a later release.
+Alpha. API version 1 runs both independent and generational plugins. Either profile can opt in to checkpoint and resume through the two author hooks.
 
 ## License
 
@@ -251,8 +267,8 @@ Record changes in `CHANGELOG.md`, then run from this checkout (replace the
 example version with the intended release):
 
 ```bash
-./jhsrel 1.2.0 --dry
-./jhsrel 1.2.0
+./jhsrel 1.2.1 --dry
+./jhsrel 1.2.1
 ```
 
 `--dry` performs read-only source and release-note checks. The normal command

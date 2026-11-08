@@ -182,6 +182,14 @@ def status(state, stats):
     }
 
 
+def checkpoint(state):
+    return dict(state)
+
+
+def resume(setup, saved):
+    return saved
+
+
 def settings_rows(setup, state):
     return [("chains", len(state["chains"])), ("steps", state["steps"]),
             ("burn_in", state["burn_in"]), ("max_trials", state["max_trials"]),
@@ -211,11 +219,12 @@ def summary_rows(state, stats):
 class OfflineSession(GenerationalSession):
     """Convenience wrapper for the local demo; uses the same public SDK as HEP."""
 
-    def __init__(self, *, dimension=2, seed=7, max_evaluations=100000, options=None):
+    def __init__(self, *, dimension=2, seed=7, max_evaluations=100000, options=None, _initialize=True):
         super().__init__(load_plugin_file(__file__), seed=seed,
                          max_evaluations=max_evaluations,
                          variable_names=[f"x{i}" for i in range(dimension)], options=options)
-        self.prepare()
+        if _initialize:
+            self.prepare()
 
     def checkpoint(self):
         from jarvis_hep_sampler.options import thaw_options
@@ -226,7 +235,7 @@ class OfflineSession(GenerationalSession):
 
     @classmethod
     def restore(cls, checkpoint):
-        session = cls(**checkpoint["configuration"])
+        session = cls(**checkpoint["configuration"], _initialize=False)
         GenerationalSession.restore(session, checkpoint["session"])
         return session
 

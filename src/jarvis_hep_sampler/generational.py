@@ -7,7 +7,6 @@ that barrier with the same generation stream. See FEEDBACK_MCMC_DESIGN in Books.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 from collections.abc import Mapping, Sequence
@@ -18,7 +17,6 @@ from jarvis_hep_sampler.errors import (
     PluginConfigError,
     PluginLoadError,
     PluginOutputError,
-    PluginResumeMismatch,
 )
 from jarvis_hep_sampler.log import SamplerLog
 from jarvis_hep_sampler.metadata import GENERATIONAL
@@ -40,12 +38,6 @@ def json_copy(value: Any, *, limit: int = MAX_STATE_BYTES) -> Any:
     if len(encoded.encode("utf-8")) > limit:
         raise ValueError(f"JSON value exceeds {limit} bytes")
     return json.loads(encoded)
-
-
-def _hash(value: Any) -> str:
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
-    ).hexdigest()
 
 
 class GenerationalSession(IndependentSession):
@@ -88,16 +80,6 @@ class GenerationalSession(IndependentSession):
         self._last_steps = {}
         self.retained = 0
         self.finished = False
-        self.identity = _hash(
-            {
-                "source": plugin.source_sha256,
-                "metadata": plugin.metadata.to_dict(),
-                "seed": seed,
-                "budget": max_evaluations,
-                "variables": names,
-                "options": thaw_options(self.options),
-            }
-        )
 
     @classmethod
     def from_bounds(cls, plugin, bounds, *, variable_names, log=None):
@@ -119,6 +101,10 @@ class GenerationalSession(IndependentSession):
     @property
     def state(self):
         return json_copy(self._plan)
+
+    @property
+    def plan(self):
+        return self.state
 
     def _context(self):
         return GenerationContext(
@@ -309,53 +295,41 @@ class GenerationalSession(IndependentSession):
         self._pending = self._asked_state = None
         return events
 
-    def checkpoint(self):
-        if self._pending is not None:
-            raise PluginOutputError("checkpoint requires a committed barrier", method=self.method)
-        data = self._json(
-            {
-                "version": 1,
-                "identity": self.identity,
-                "state": self.state,
-                "generation": self.generation,
-                "candidates": self.candidates,
-                "empty_generations": self._empty_generations,
-                "last_steps": self._last_steps,
-                "retained": self.retained,
-                "finished": self.finished,
-            }
-        )
-        return {**data, "sha256": _hash(data)}
+    @property
+    def can_checkpoint(self):
+        return super().can_checkpoint and self._pending is None
 
-    def restore(self, checkpoint):
-        try:
-            data = json_copy(checkpoint)
-            digest = data.pop("sha256")
-            if digest != _hash(data) or data["version"] != 1 or data["identity"] != self.identity:
-                raise ValueError("checkpoint version, identity or checksum mismatch")
-            for key in ("generation", "candidates", "empty_generations", "retained"):
-                if isinstance(data[key], bool) or not isinstance(data[key], int) or data[key] < 0:
-                    raise ValueError(f"invalid {key}")
-            if (
-                data["candidates"] > self.max_evaluations
-                or data["empty_generations"] > MAX_EMPTY_GENERATIONS
-            ):
-                raise ValueError("checkpoint exceeds budget/empty generation limit")
-            if not isinstance(data["last_steps"], dict) or not isinstance(data["finished"], bool):
-                raise ValueError("invalid transition cursors/finished flag")
-            for value in data["last_steps"].values():
-                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                    raise ValueError("invalid chain step")
-        except (KeyError, TypeError, ValueError, PluginConfigError) as exc:
-            raise PluginResumeMismatch(
-                f"invalid generational checkpoint: {exc}", method=self.method
-            ) from exc
-        self._plan, self._last_steps = data["state"], data["last_steps"]
+    def _checkpoint_progress(self):
+        return {
+            "generation": self.generation,
+            "candidates": self.candidates,
+            "empty_generations": self._empty_generations,
+            "last_steps": dict(self._last_steps),
+            "retained": self.retained,
+            "finished": self.finished,
+        }
+
+    def _validate_checkpoint_progress(self, data):
+        for key in ("generation", "candidates", "empty_generations", "retained"):
+            if type(data[key]) is not int or data[key] < 0:
+                raise ValueError(f"invalid {key}")
+        if (data["candidates"] > self.max_evaluations
+                or data["empty_generations"] > MAX_EMPTY_GENERATIONS):
+            raise ValueError("checkpoint exceeds budget/empty generation limit")
+        if not isinstance(data["last_steps"], dict) or type(data["finished"]) is not bool:
+            raise ValueError("invalid transition cursors/finished flag")
+        if any(type(step) is not int or step < 1 for step in data["last_steps"].values()):
+            raise ValueError("invalid chain step")
+
+    def _resume_plan(self, saved):
+        return self._json(super()._resume_plan(saved))
+
+    def _restore_checkpoint_progress(self, data):
+        self._last_steps = data["last_steps"]
         self.generation, self.candidates = data["generation"], data["candidates"]
         self._empty_generations, self.retained = data["empty_generations"], data["retained"]
         self.finished = data["finished"]
         self._pending = self._asked_state = None
-        self._prepared = True
 
     def stop_reason(self, stats):
         reason = self._call_hook(

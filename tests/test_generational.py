@@ -40,7 +40,11 @@ def test_public_session_barrier_restores_and_replays_pending():
     proposals = s.ask()
     with pytest.raises(PluginError, match="barrier"):
         s.checkpoint()
-    restored = session(options={"burn_in": 0})
+    restored = GenerationalSession(
+        s.plugin, seed=s.seed, max_evaluations=s.max_evaluations,
+        variable_names=s.setup.variable_names, options={"burn_in": 0},
+    )
+    assert not restored.can_checkpoint
     restored.restore(checkpoint)
     assert restored.ask() == proposals
     assert restored.tell(result(proposals)[::-1]) == s.tell(result(proposals))
@@ -166,3 +170,4 @@ def test_slice_and_template_conformance_in_fresh_process(tmp_path):
         report = check_plugin(plugin, dimension=2, point_number=81)
         assert report.ok, report.rows()
         assert "toy Gaussian" in str(report.rows())
+        assert next(item for item in report.items if item.name == "resume").skipped == (plugin != SLICE)

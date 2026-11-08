@@ -105,7 +105,7 @@ def test_metadata_only_checks_name_syntax_and_has_no_exemption(name):
         ({"statistical": "yes"}, "true or false"),
         ({"block_size": 0}, "positive integer"),
         ({"block_size": True}, "positive integer"),
-        ({"state_version": 1}, "generational"),
+        ({"state_version": 0}, "positive integer"),
         ({"feedback_return": {"mode": "minimal"}}, "generational"),
         ({"description": float("nan")}, "JSON"),
     ],
@@ -115,9 +115,8 @@ def test_invalid_metadata(changes, message):
         parse_metadata(meta(**changes))
 
 
-def test_generational_needs_state_version_and_checks_feedback_return():
-    with pytest.raises(PluginLoadError, match="state_version"):
-        parse_metadata(meta(profile="generational"))
+def test_generational_optional_state_version_and_feedback_return():
+    assert parse_metadata(meta(profile="generational")).state_version is None
     feedback = {"mode": "fields", "fields": ["x"]}
     parsed = parse_metadata(meta(profile="generational", state_version=1, feedback_return=feedback))
     assert parsed.feedback_return == {"mode": "fields", "fields": ["x"], "include_logl": True}

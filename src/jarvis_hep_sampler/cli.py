@@ -790,6 +790,7 @@ def _info_payload(prog: str, registry: Any, entry: Any) -> dict[str, Any]:
         "profile": entry.profile, "sha256": entry.source_sha256,
         "snapshot": str(registry.snapshot_path(entry)), "source": entry.source_path,
         "statistical": entry.statistical, "status": _status(registry, entry),
+        "supports_checkpoint": {"checkpoint", "resume"}.issubset(entry.hooks),
         "version": entry.version,
     }
 
@@ -797,11 +798,11 @@ def _info_payload(prog: str, registry: Any, entry: Any) -> dict[str, Any]:
 def _render_info(payload: dict[str, Any]) -> None:
     rows: list[tuple[str, Any]] = []
     for key in ("version", "profile", "family", "description", "statistical", "options_schema",
-                "functions", "source", "snapshot", "sha256", "loaded_at", "status"):
+                "supports_checkpoint", "functions", "source", "snapshot", "sha256", "loaded_at", "status"):
         if key not in payload:
             continue
         value = payload[key]
-        if key in {"statistical", "options_schema"}:
+        if key in {"statistical", "options_schema", "supports_checkpoint"}:
             value = "yes" if value else "no"
         elif key == "functions":
             value = ", ".join(value)

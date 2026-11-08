@@ -36,6 +36,8 @@ PROFILE_FUNCTIONS: Mapping[str, Mapping[str, int]] = {
     GENERATIONAL: {"init_state": 1, "ask": 3, "tell": 3},
 }
 OPTIONAL_HOOKS: Mapping[str, int] = {
+    "checkpoint": 1,
+    "resume": 2,
     "validate_options": 1,
     "settings_rows": 2,
     "summary_rows": 2,
@@ -43,6 +45,8 @@ OPTIONAL_HOOKS: Mapping[str, int] = {
     "status": 2,
 }
 _ARGUMENTS = {
+    "checkpoint": "(state)",
+    "resume": "(setup, saved)",
     "prepare": "(setup)",
     "draw": "(context, rng, plan)",
     "draw_block": "(context, rng, plan)",
@@ -219,6 +223,9 @@ def _inspect_module(
         for name in PROFILE_FUNCTIONS[GENERATIONAL]:
             if name not in functions:
                 raise fail(f"the generational profile needs {name}{_ARGUMENTS[name]}")
+
+    if ("checkpoint" in functions) != ("resume" in functions):
+        raise fail("define both checkpoint(state) and resume(setup, saved), or omit both")
 
     return LoadedPlugin(
         metadata=metadata,

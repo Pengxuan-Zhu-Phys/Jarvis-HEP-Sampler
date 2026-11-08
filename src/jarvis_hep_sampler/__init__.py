@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from jarvis_hep_sampler._version import __version__
 
 # Host integration contract; independent of plug-in API_VERSION/stream protocol.
-HOST_CONTRACT_VERSION = 3
+HOST_CONTRACT_VERSION = 4
 
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     # metadata

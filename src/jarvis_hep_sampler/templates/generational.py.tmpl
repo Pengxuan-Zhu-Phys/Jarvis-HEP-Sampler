@@ -6,7 +6,7 @@ Rejected transitions deliberately emit the previous position again.
 import math
 
 PLUGIN = {"api_version": 1, "method": "__METHOD__", "version": "0.1.0",
-          "profile": "generational", "state_version": 1, "statistical": True,
+          "profile": "generational", "statistical": True,
           "feedback_return": {"mode": "minimal", "include_logl": True}}
 OPTIONS_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
 
@@ -40,3 +40,8 @@ def tell(state, context, results):
 
 def transitions(state, context):
     return state["emitted"]
+
+
+# Optional checkpoint support for a dict plan or state. Define both hooks.
+# def checkpoint(state): return dict(state)
+# def resume(setup, saved): return saved

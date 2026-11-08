@@ -11,8 +11,8 @@ is the same.
 
 from __future__ import annotations
 
-import base64
 import json
+import pickle
 import subprocess
 import sys
 import tempfile
@@ -335,19 +335,21 @@ def check_plugin(
     if not same:
         return report(meta.method)
 
-    middle = point_number // 2
-    try:
-        tail = _process_restart(loaded, session, middle)
-        resumed = np.array_equal(tail, first[middle:])
-    except (PluginError, OSError, ValueError) as exc:
-        resumed, detail = False, str(exc)
+    if session.supports_checkpoint:
+        middle = point_number // 2
+        try:
+            snapshot = session.checkpoint()
+            tail = _process_restart(loaded, session, snapshot, start=middle)
+            resumed = np.array_equal(tail, first[middle:])
+            detail = (
+                f"fresh process at candidate {middle} reproduces the stream"
+                if resumed else f"restart at candidate {middle} gave different points"
+            )
+        except (PluginError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            resumed, detail = False, str(exc)
+        items.append(CheckItem("resume", resumed, detail))
     else:
-        detail = (
-            f"fresh process at candidate {middle} reproduces the stream"
-            if resumed
-            else f"restart at candidate {middle} gave different points"
-        )
-    items.append(CheckItem("resume", resumed, detail))
+        items.append(CheckItem("resume", True, "checkpoint hooks not defined", skipped=True))
 
     stats = session.stats(candidates=point_number, accepted=point_number)
     session.settings_rows()
@@ -362,34 +364,33 @@ def check_plugin(
     return report(meta.method)
 
 
-def _process_restart(plugin: LoadedPlugin, session: IndependentSession, start: int) -> np.ndarray:
-    """Replay pinned source bytes in a new interpreter, preserving __file__."""
+def _process_restart(plugin, session, snapshot, *, start=None):
+    """Run the resume hook with pinned source in a fresh interpreter."""
     with tempfile.TemporaryDirectory(prefix="jhs-check-") as directory:
-        config = Path(directory) / "config.json"
-        output = Path(directory) / "tail.npy"
-        config.write_text(
-            json.dumps(
-                {
-                    "source": base64.b64encode(plugin.source_bytes).decode("ascii"),
-                    "origin": str(plugin.source_path),
-                    "seed": session.seed,
-                    "point_number": session.point_number,
-                    "variable_names": session.setup.variable_names,
-                    "options": thaw_options(session.options),
-                    "start": start,
-                }
-            ),
-            encoding="utf-8",
-        )
+        config = Path(directory) / "input.pickle"
+        output = Path(directory) / ("tail.json" if start is None else "tail.npy")
+        # This file is created by the checker in a private temporary directory.
+        config.write_bytes(pickle.dumps({
+            "source": plugin.source_bytes,
+            "origin": str(plugin.source_path),
+            "seed": session.seed,
+            "point_number": session.point_number,
+            "variable_names": session.setup.variable_names,
+            "options": thaw_options(session.options),
+            "checkpoint": snapshot,
+            "start": start,
+        }))
         result = subprocess.run(
             [sys.executable, "-m", "jarvis_hep_sampler._check_restart", str(config), str(output)],
             capture_output=True,
             text=True,
-            check=False,
+            timeout=120,
         )
         if result.returncode:
             detail = (result.stderr or result.stdout).strip()[-4096:]
             raise PluginError(f"fresh-process check failed (exit {result.returncode}): {detail}")
+        if start is None:
+            return json.loads(output.read_text(encoding="utf-8"))
         return np.load(output, allow_pickle=False)
 
 
@@ -434,7 +435,7 @@ def _generation_trace(session, *, checkpoint_at=None):
         )
         if middle is None and checkpoint_at is not None and session.candidates >= checkpoint_at:
             middle = (len(trace), session.checkpoint())
-    return {"trace": trace, "checkpoint": session.checkpoint()}, middle
+    return {"trace": trace, "state": session.state, **session._checkpoint_progress()}, middle
 
 
 def _check_generational(loaded, items, *, seed, budget, names, options, log):
@@ -457,7 +458,9 @@ def _check_generational(loaded, items, *, seed, budget, names, options, log):
         first = session()
         items.append(CheckItem(stage, True, "options validated; initial JSON state created"))
         stage = "ask/tell"
-        expected, middle = _generation_trace(first, checkpoint_at=max(1, budget // 2))
+        expected, middle = _generation_trace(
+            first, checkpoint_at=max(1, budget // 2) if first.supports_checkpoint else None
+        )
         items.append(
             CheckItem(
                 stage,
@@ -472,45 +475,16 @@ def _check_generational(loaded, items, *, seed, budget, names, options, log):
             raise ValueError("fresh import did not reproduce toy trace/state")
         items.append(CheckItem(stage, True, "identical trace/state after fresh import"))
         stage = "resume"
-        if middle is None:
-            middle = (0, session().checkpoint())
-        offset, checkpoint = middle
-        with tempfile.TemporaryDirectory(prefix="jhs-generation-check-") as directory:
-            config, output = Path(directory) / "input.json", Path(directory) / "output.json"
-            config.write_text(
-                json.dumps(
-                    {
-                        "source": base64.b64encode(loaded.source_bytes).decode("ascii"),
-                        "origin": str(loaded.source_path),
-                        "seed": seed,
-                        "point_number": budget,
-                        "variable_names": names,
-                        "options": thaw_options(first.options),
-                        "checkpoint": checkpoint,
-                    }
-                ),
-                encoding="utf-8",
-            )
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "jarvis_hep_sampler._check_restart",
-                    str(config),
-                    str(output),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if result.returncode:
-                raise ValueError((result.stderr or result.stdout)[-4096:])
-            tail = json.loads(output.read_text())
-        if tail != {"trace": expected["trace"][offset:], "checkpoint": expected["checkpoint"]}:
-            raise ValueError("fresh-process checkpoint restore changed toy trace/state")
-        items.append(
-            CheckItem(stage, True, "JSON barrier checkpoint reproduces tail in fresh process")
-        )
+        if first.supports_checkpoint:
+            if middle is None:
+                middle = (0, session().checkpoint())
+            offset, checkpoint = middle
+            tail = _process_restart(loaded, first, checkpoint)
+            if tail != {**expected, "trace": expected["trace"][offset:]}:
+                raise ValueError("fresh-process checkpoint restore changed toy trace/state")
+            items.append(CheckItem(stage, True, "barrier checkpoint reproduces tail in fresh process"))
+        else:
+            items.append(CheckItem(stage, True, "checkpoint hooks not defined", skipped=True))
         stage = "hooks"
         stats = first.stats(first.candidates, first.retained)
         first.settings_rows()

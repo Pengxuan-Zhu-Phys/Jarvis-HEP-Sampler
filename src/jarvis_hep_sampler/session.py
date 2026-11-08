@@ -13,6 +13,8 @@ mapping, selection, UUIDs, Redis, archiving and checkpoints.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
@@ -25,6 +27,7 @@ from jarvis_hep_sampler.errors import (
     PluginError,
     PluginLoadError,
     PluginOutputError,
+    PluginResumeMismatch,
 )
 from jarvis_hep_sampler.loader import LoadedPlugin
 from jarvis_hep_sampler.log import SamplerLog
@@ -35,15 +38,37 @@ from jarvis_hep_sampler.options import (
     parse_reserved,
     schema_issues,
     split_bounds,
+    thaw_options,
 )
 from jarvis_hep_sampler.output import check_block, check_point
-from jarvis_hep_sampler.streams import block_stream, candidate_stream
+from jarvis_hep_sampler.streams import STREAM_PROTOCOL, block_stream, candidate_stream
 
 STATUS_MAX_KEYS = 8
 STATUS_MAX_TEXT = 32
 HOOK_ERROR_LIMIT = 16
 HOOK_ERROR_MAX_TEXT = 512
 DEFAULT_STOP_REASON = "point_number reached"
+
+
+def _copy_checkpoint_data(value: Any) -> Any:
+    """Detach a data tree without copying plug-in objects or calling their hooks."""
+    if type(value) in (type(None), bool, int, float, str):
+        return value
+    if type(value) is dict and all(type(key) is str for key in value):
+        return {key: _copy_checkpoint_data(item) for key, item in value.items()}
+    if type(value) in (list, tuple):
+        return type(value)(_copy_checkpoint_data(item) for item in value)
+    if (type(value) is np.ndarray or isinstance(value, np.generic)) and value.dtype.kind in "biufc":
+        return value.copy()
+    raise TypeError(f"unsupported checkpoint value of type {type(value).__name__}")
+
+
+def _checkpoint_digest(value: Any) -> str:
+    def encode_numpy(array):
+        return [array.dtype.str, array.shape, array.tobytes().hex()]
+
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), default=encode_numpy)
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 class IndependentSession:
@@ -142,8 +167,7 @@ class IndependentSession:
         """``OPTIONS_SCHEMA`` violations; always empty when there is no schema."""
         return schema_issues(self.plugin.options_schema, self.options)
 
-    def prepare(self) -> None:
-        """Check the options, run ``validate_options`` and ``prepare``. Call once."""
+    def _validate_options(self) -> None:
         issues = self.option_issues()
         if issues:
             first = issues[0]
@@ -164,6 +188,9 @@ class IndependentSession:
                     method=self.method,
                     source=str(self.plugin.source_path),
                 ) from exc
+    def prepare(self) -> None:
+        """Validate options and initialize a new run."""
+        self._validate_options()
         prepare = self.plugin.function("prepare")
         if prepare is not None:
             try:
@@ -174,6 +201,86 @@ class IndependentSession:
                     method=self.method,
                     source=str(self.plugin.source_path),
                 ) from exc
+        self._block = None
+        self._prepared = True
+
+    @property
+    def supports_checkpoint(self) -> bool:
+        return self.plugin.function("checkpoint") is not None
+
+    @property
+    def can_checkpoint(self) -> bool:
+        return self.prepared and self.supports_checkpoint
+
+    def _checkpoint_identity(self) -> str:
+        return _checkpoint_digest({
+            "source": self.plugin.source_sha256,
+            "state_version": self.plugin.metadata.state_version or 1,
+            "stream": STREAM_PROTOCOL,
+            "seed": self.seed,
+            "budget": self.point_number,
+            "variables": self.setup.variable_names,
+            "options": thaw_options(self.options),
+        })
+
+    def _checkpoint_progress(self) -> dict[str, Any]:
+        return {}
+
+    def checkpoint(self) -> dict[str, Any]:
+        """Capture author state and SDK progress at the current boundary."""
+        if not self.can_checkpoint:
+            raise PluginOutputError(
+                "checkpoint requires both hooks and a prepared, committed barrier",
+                method=self.method,
+            )
+        try:
+            state = self.plugin.functions["checkpoint"](self.plan)
+            if type(state) is not dict:
+                raise TypeError("checkpoint(state) must return a dict")
+            data = {
+                "version": 2,
+                "identity": self._checkpoint_identity(),
+                "state": _copy_checkpoint_data(state),
+                **self._checkpoint_progress(),
+            }
+            return {**data, "sha256": _checkpoint_digest(data)}
+        except Exception as exc:
+            raise PluginOutputError(
+                f"checkpoint() failed: {exc}", method=self.method,
+                source=str(self.plugin.source_path),
+            ) from exc
+
+    def _validate_checkpoint_progress(self, data: Mapping[str, Any]) -> None:
+        pass
+
+    def _restore_checkpoint_progress(self, data: Mapping[str, Any]) -> None:
+        pass
+
+    def _resume_plan(self, saved: dict[str, Any]) -> Any:
+        return self.plugin.functions["resume"](self.setup, saved)
+
+    def restore(self, checkpoint: Mapping[str, Any]) -> None:
+        """Restore a new session through the author's resume hook."""
+        if not self.supports_checkpoint:
+            raise PluginResumeMismatch("sampler does not support resume", method=self.method)
+        try:
+            data = _copy_checkpoint_data(dict(checkpoint))
+            digest = data.pop("sha256")
+            if (data["version"] != 2 or data["identity"] != self._checkpoint_identity()
+                    or digest != _checkpoint_digest(data)):
+                raise ValueError("checkpoint version, identity or checksum mismatch")
+            if type(data["state"]) is not dict:
+                raise TypeError("invalid checkpoint state dict")
+            self._validate_checkpoint_progress(data)
+            self._validate_options()
+            plan = self._resume_plan(data["state"])
+        except Exception as exc:
+            raise PluginResumeMismatch(
+                f"invalid sampler checkpoint or resume() failed: {exc}", method=self.method,
+                source=str(self.plugin.source_path),
+            ) from exc
+        self._plan = plan
+        self._restore_checkpoint_progress(data)
         self._block = None
         self._prepared = True
 

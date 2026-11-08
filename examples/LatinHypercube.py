@@ -38,5 +38,13 @@ def draw(context, rng, plan):
     return (strata + offset) / context.point_number
 
 
+def checkpoint(state):
+    return dict(state)
+
+
+def resume(setup, saved):
+    return saved
+
+
 def settings_rows(setup, plan):
     return [("centered", plan["centered"])]

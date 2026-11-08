@@ -173,13 +173,8 @@ def parse_metadata(raw: object) -> PluginMetadata:
             raise fail(f"PLUGIN['block_size'] must be a positive integer, got {block_size!r}")
 
     state_version = raw.get("state_version")
-    if profile == GENERATIONAL:
-        if not _positive_int(state_version):
-            raise fail(
-                "the generational profile needs PLUGIN['state_version'] (a positive integer)"
-            )
-    elif state_version is not None:
-        raise fail("PLUGIN['state_version'] only applies to the generational profile")
+    if state_version is not None and not _positive_int(state_version):
+        raise fail("PLUGIN['state_version'] must be a positive integer")
 
     feedback_return = raw.get("feedback_return")
     if feedback_return is not None:
