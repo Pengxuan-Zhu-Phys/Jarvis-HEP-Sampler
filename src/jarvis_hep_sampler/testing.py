@@ -415,6 +415,40 @@ __all__ = [
 ]
 
 
+class _ToyProposalModel:
+    """Unit-cube Gaussian with observable fields for offline surrogate checks."""
+
+    def __init__(self, variable_names, options):
+        self.variable_names = tuple(variable_names)
+        self.outputs = tuple((options or {}).get("outputs", ("z",)))
+
+    def to_physical(self, u):
+        return dict(zip(self.variable_names, u, strict=True))
+
+    def selected(self, physical):
+        return True
+
+    def fields(self, u):
+        squared_radius = float(np.sum(((np.asarray(u) - 0.5) / 0.2) ** 2))
+        return dict.fromkeys(self.outputs, squared_radius)
+
+    def score(self, physical, predicted_outputs):
+        if self.outputs:
+            return -0.5 * sum(predicted_outputs[name] for name in self.outputs) / len(self.outputs)
+        u = [physical[name] for name in self.variable_names]
+        return float(-0.5 * np.sum(((np.asarray(u) - 0.5) / 0.2) ** 2))
+
+
+def _toy_session(plugin, *, names, options, seed, budget, log=None):
+    from jarvis_hep_sampler.generational import GenerationalSession
+
+    model = _ToyProposalModel(names, options) if plugin.metadata.proposal_model else None
+    return GenerationalSession(
+        plugin, seed=seed, max_evaluations=budget, variable_names=names,
+        options=options, log=log, model=model,
+    )
+
+
 def _generation_trace(session, *, checkpoint_at=None):
     """Conformance target is explicitly a toy Gaussian, never the user's calculator."""
     import hashlib
@@ -429,6 +463,12 @@ def _generation_trace(session, *, checkpoint_at=None):
             }
             for p in batch
         ]
+        model = session.setup.model
+        if model is not None:
+            for result, proposal in zip(results, batch):
+                fields = model.fields(proposal["u"])
+                result["fields"] = fields
+                result["logL"] = model.score(model.to_physical(proposal["u"]), fields)
         events = session.tell(list(reversed(results)))
         trace.append(
             hashlib.sha256(json.dumps([batch, events], sort_keys=True).encode()).hexdigest()
@@ -439,14 +479,12 @@ def _generation_trace(session, *, checkpoint_at=None):
 
 
 def _check_generational(loaded, items, *, seed, budget, names, options, log):
-    from jarvis_hep_sampler.generational import GenerationalSession
-
     def session():
-        value = GenerationalSession(
+        value = _toy_session(
             load_plugin_source(loaded.source_bytes, origin=loaded.source_path),
             seed=seed,
-            max_evaluations=budget,
-            variable_names=names,
+            budget=budget,
+            names=names,
             options=options,
             log=log,
         )
@@ -465,7 +503,7 @@ def _check_generational(loaded, items, *, seed, budget, names, options, log):
             CheckItem(
                 stage,
                 True,
-                f"toy Gaussian logL only; {first.candidates} trials, "
+                f"toy Gaussian; {first.candidates} trials, "
                 f"{first.retained} retained; no Opera/calculator executed",
             )
         )

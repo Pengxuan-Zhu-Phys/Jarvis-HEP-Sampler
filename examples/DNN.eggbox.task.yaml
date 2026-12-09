@@ -1,0 +1,44 @@
+# pip install torch
+# Load: jsampler load examples/DNN.py
+# Run:  Jarvis run examples/DNN.eggbox.task.yaml
+# max_evaluations must cover num_init * (1 + num_iters) trials.
+Scan:
+  name: dnn-eggbox
+EnvReqs:
+  V2:
+    workers: 4
+    batch_size: 8
+    store_samples: false
+Sampling:
+  Method: DNN
+  Bounds:
+    seed: 7
+    max_evaluations: 2000
+    num_iters: 12
+    num_init: 80
+    num_epochs: 40
+    learning_rate: 0.001
+    hidden_layers: [32, 32]
+    outputs: [z]
+    prop_new: 0.25
+  Variables:
+    - name: x
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793} # 10*pi, radians
+    - name: y
+      distribution:
+        type: Flat
+        parameters: {min: 0.0, max: 31.41592653589793}
+  LogLikelihood:
+    - {name: LogL, expression: z}
+Operas:
+  Modules:
+    - name: Eggbox
+      operator: helper.eggbox2d
+      call_mode: call
+      input:
+        - {name: x, expression: x}
+        - {name: y, expression: y}
+      output:
+        - {name: z, entry: z}

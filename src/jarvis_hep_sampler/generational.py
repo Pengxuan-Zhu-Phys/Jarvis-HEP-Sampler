@@ -53,7 +53,7 @@ class GenerationalSession(IndependentSession):
     from the original ask, never from an evaluator's untrusted replacement.
     """
 
-    def __init__(self, plugin, *, seed, max_evaluations, variable_names, options=None, log=None):
+    def __init__(self, plugin, *, seed, max_evaluations, variable_names, options=None, log=None, model=None):
         if plugin.metadata.profile != GENERATIONAL:
             raise PluginLoadError(
                 "GenerationalSession needs profile 'generational'", method=plugin.method
@@ -65,8 +65,17 @@ class GenerationalSession(IndependentSession):
         self.plugin = plugin
         self.log = log if log is not None else SamplerLog(plugin.method)
         self.options = freeze_options(options)
+        if plugin.metadata.proposal_model and not all(
+            callable(getattr(model, name, None)) for name in ("to_physical", "selected", "score")
+        ):
+            raise PluginConfigError(
+                "this plugin requires a host proposal model with to_physical(), selected() and score(); "
+                "use a supporting host or supply model= when constructing the session",
+                method=plugin.method,
+            )
         self.setup = GenerationSetupContext(
-            settings.seed, settings.max_evaluations, len(names), names, self.options, self.log
+            settings.seed, settings.max_evaluations, len(names), names, self.options, self.log,
+            model if plugin.metadata.proposal_model else None,
         )
         self.hook_errors = []
         self._failed_hooks = set()
@@ -83,7 +92,7 @@ class GenerationalSession(IndependentSession):
         self.finished = False
 
     @classmethod
-    def from_bounds(cls, plugin, bounds, *, variable_names, log=None):
+    def from_bounds(cls, plugin, bounds, *, variable_names, log=None, model=None):
         reserved, options = split_bounds(bounds, GENERATIONAL)
         settings = parse_reserved(reserved, GENERATIONAL)
         return cls(
@@ -93,6 +102,7 @@ class GenerationalSession(IndependentSession):
             variable_names=variable_names,
             options=options,
             log=log,
+            model=model,
         )
 
     @property
@@ -115,6 +125,7 @@ class GenerationalSession(IndependentSession):
             self.setup.variable_names,
             self.options,
             self.log,
+            self.setup.model,
         )
 
     def _invoke(self, name, *args):

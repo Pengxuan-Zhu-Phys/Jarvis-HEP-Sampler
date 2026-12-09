@@ -51,6 +51,7 @@ _OPTIONAL_KEYS = (
     "block_size",
     "state_version",
     "feedback_return",
+    "proposal_model",
 )
 _FEEDBACK_KEYS = frozenset({"mode", "fields", "include_logl"})
 
@@ -97,6 +98,7 @@ class PluginMetadata:
     block_size: int | None = None
     state_version: int | None = None
     feedback_return: Mapping[str, Any] | None = None
+    proposal_model: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Plain JSON form, as stored in the registry."""
@@ -114,6 +116,8 @@ class PluginMetadata:
             data["state_version"] = self.state_version
         if self.feedback_return is not None:
             data["feedback_return"] = json.loads(json.dumps(dict(self.feedback_return)))
+        if self.proposal_model:
+            data["proposal_model"] = True
         return data
 
 
@@ -182,6 +186,12 @@ def parse_metadata(raw: object) -> PluginMetadata:
             raise fail("PLUGIN['feedback_return'] only applies to the generational profile")
         feedback_return = _check_feedback_return(feedback_return, fail)
 
+    proposal_model = raw.get("proposal_model", False)
+    if not isinstance(proposal_model, bool):
+        raise fail("PLUGIN['proposal_model'] must be true or false")
+    if proposal_model and profile != GENERATIONAL:
+        raise fail("PLUGIN['proposal_model'] only applies to the generational profile")
+
     return PluginMetadata(
         api_version=api_version,
         method=method,
@@ -192,6 +202,7 @@ def parse_metadata(raw: object) -> PluginMetadata:
         block_size=block_size,
         state_version=state_version,
         feedback_return=feedback_return,
+        proposal_model=proposal_model,
     )
 
 

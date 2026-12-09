@@ -185,6 +185,33 @@ every 60 seconds and on exit. SliceMCMC reports initialization, discarded warmup
 and retained transitions per chain separately. The budget percentage does not
 measure convergence. Monitor readers use a cached snapshot.
 
+## DNN example
+
+[`examples/DNN.py`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/examples/DNN.py)
+is a generational active-learning plugin. Use SDK 1.2.2 or later and
+Jarvis-HEP 2.1.4 or later for the EggBox scan. The SDK source distribution
+includes the plugin and its task card under `examples/`. Run the commands below
+from the unpacked source directory or a matching repository checkout.
+
+```bash
+pip install torch
+jsampler check examples/DNN.py
+jsampler load examples/DNN.py
+Jarvis validate examples/DNN.eggbox.task.yaml
+Jarvis run examples/DNN.eggbox.task.yaml
+```
+
+The DNN follows the Jarvis-HEP 1.6.16 sampling method. Each regressor learns
+one named `outputs` observable from the full evaluation history in physical
+coordinates. Jarvis evaluates the card’s `LogLikelihood` on the predictions.
+The sampler keeps all accepted candidates in each proposal batch, fills free
+slots from the prior, and sends those points to the Worker for exact evaluation.
+For EggBox the regressor predicts `z`. A Gaussian likelihood card therefore
+selects points near its specified center. Training uses one CPU thread.
+
+`jsampler check` uses an observable-backed toy Gaussian and checks that a fresh
+process reproduces the proposals after a checkpoint.
+
 ## Optional checkpoint support
 
 Either profile can run with just its sampling functions. To support resume,

@@ -117,6 +117,13 @@ def test_invalid_metadata(changes, message):
 
 def test_generational_optional_state_version_and_feedback_return():
     assert parse_metadata(meta(profile="generational")).state_version is None
+    proposal = parse_metadata(meta(profile="generational", proposal_model=True))
+    assert proposal.to_dict()["proposal_model"] is True
+    assert "proposal_model" not in parse_metadata(BASE).to_dict()
+    with pytest.raises(PluginLoadError, match="true or false"):
+        parse_metadata(meta(profile="generational", proposal_model=1))
+    with pytest.raises(PluginLoadError, match="generational"):
+        parse_metadata(meta(proposal_model=True))
     feedback = {"mode": "fields", "fields": ["x"]}
     parsed = parse_metadata(meta(profile="generational", state_version=1, feedback_return=feedback))
     assert parsed.feedback_return == {"mode": "fields", "fields": ["x"], "include_logl": True}

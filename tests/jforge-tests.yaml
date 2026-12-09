@@ -1,0 +1,56 @@
+# Jarvis-HEP-Sampler acceptance card for jforge test (Jarvis-Forge 1.2.0 or
+# later). Card format: Jarvis-Books Docs/Jarvis-Forge/CHECKER.md; acceptance
+# rules: Docs/Ecosystem/JARVIS_ACCEPTANCE.md.
+#
+#   jforge test run tests/jforge-tests.yaml                       # daily
+#   jforge test run tests/jforge-tests.yaml --profile acceptance
+#   jforge test status tests/jforge-tests.yaml
+#
+# test_slice_eggbox_example.py needs Jarvis-HEP (jarvishep2) in the
+# environment. skip_allow does not allow that importorskip.
+schema_version: 2
+kind: checker
+id: jarvis-hep-sampler
+project: ..
+profiles:
+  daily: [unit]
+  acceptance: [unit]
+  release: [unit, wheel-smoke]
+default_profile: daily
+# Only tests/ is in the acceptance. research/ is not in git.
+coverage:
+  paths: [tests/test_*.py]
+groups:
+  - id: unit
+    match: [tests/test_*.py]
+    inputs:
+      - src/**/*.py
+      - src/**/*.tmpl
+      - src/**/py.typed
+      - tests/**/*.py
+      - examples/*.py
+      - examples/*.yaml
+      - pyproject.toml
+      - README.md
+      - CHANGELOG.md
+    distributions: [Jarvis-HEP-Sampler]
+    skip_allow: []
+    timeout_seconds: 3600
+  # Local DIVER research port (research/ is gitignored). Not in any profile:
+  # run it with --group diver-research on a checkout that has research/.
+  - id: diver-research
+    match: [research/diver/tests/test_*.py]
+    cache: false
+    timeout_seconds: 3600
+checks:
+  # Probes the installed Jarvis-HEP-Sampler in the selected environment; an
+  # editable install fails by design. Run the release profile with
+  # --env <wheel env>.
+  - id: wheel-smoke
+    check:
+      package:
+        distribution: Jarvis-HEP-Sampler
+        modules: [jarvis_hep_sampler]
+        commands:
+          - [jsampler, --version]
+          - [jsampler, -h]

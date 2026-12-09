@@ -17,14 +17,13 @@ def main() -> None:
     data = pickle.loads(Path(sys.argv[1]).read_bytes())
     plugin = load_plugin_source(data["source"], origin=data["origin"])
     if plugin.metadata.profile == "generational":
-        from jarvis_hep_sampler.generational import GenerationalSession
-        from jarvis_hep_sampler.testing import _generation_trace
+        from jarvis_hep_sampler.testing import _generation_trace, _toy_session
 
-        session = GenerationalSession(
+        session = _toy_session(
             plugin,
             seed=data["seed"],
-            max_evaluations=data["point_number"],
-            variable_names=data["variable_names"],
+            budget=data["point_number"],
+            names=data["variable_names"],
             options=data["options"],
         )
         session.restore(data["checkpoint"])

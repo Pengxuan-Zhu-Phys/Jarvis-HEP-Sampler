@@ -51,6 +51,35 @@ def test_public_session_barrier_restores_and_replays_pending():
     assert restored.checkpoint() == s.checkpoint()
 
 
+def test_optional_model_is_rebound_after_a_json_checkpoint():
+    class Model:
+        def to_physical(self, u): return {"x": 2*u[0]}
+        def selected(self, physical): return physical["x"] > 0
+        def score(self, physical, predicted_outputs): return physical["x"] - predicted_outputs["z"]
+
+    plugin = load_plugin_source(
+        b'PLUGIN={"api_version":1,"method":"ModelProbe","version":"1","profile":"generational","proposal_model":True}\n'
+        b'def init_state(setup): return {"x":setup.model.to_physical([0.25])["x"]}\n'
+        b'def ask(state, context, rng):\n'
+        b'    physical=context.model.to_physical([0.25])\n'
+        b'    assert context.model.selected(physical) and context.model.score(physical, {"z": 0.25})==0.25\n'
+        b'    return {"state":state,"proposals":[{"u":[0.25]}]}\n'
+        b'def tell(state, context, results): return state\n'
+        b'def checkpoint(state): return state\n'
+        b'def resume(setup, saved): return saved\n', origin="model-probe.py",
+    )
+    options = dict(seed=7,max_evaluations=2,variable_names=["x"])
+    with pytest.raises(PluginError, match="requires a host proposal model"):
+        GenerationalSession(plugin, **options)
+    first = GenerationalSession(plugin, model=Model(), **options)
+    first.prepare()
+    first.tell(result(first.ask()))
+    saved = json.loads(json.dumps(first.checkpoint(), allow_nan=False))
+    second = GenerationalSession(plugin, model=Model(), **options)
+    second.restore(saved)
+    assert second.ask() == first.ask()
+
+
 @pytest.mark.parametrize(
     "mutate",
     [

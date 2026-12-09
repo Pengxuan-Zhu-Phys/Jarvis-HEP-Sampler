@@ -5,6 +5,20 @@ Release history of the `Jarvis-HEP-Sampler` distribution (import package
 available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
+## Unreleased
+
+### Added
+
+- The source distribution includes a generational DNN sampler in
+  `examples/DNN.py` and an EggBox task card in `examples/DNN.eggbox.task.yaml`.
+  Use Jarvis-HEP 2.1.4 or later for the scan. Install PyTorch separately, then
+  `jsampler load examples/DNN.py` and set `Sampling.Method: DNN`.
+  The plugin follows the 1.6.16 full-history observable regression and batch
+  recommendation method. A generational plugin can request `proposal_model`
+  to use the host’s variable mapping, selection, and card likelihood.
+  The offline checker exercises this interface with a toy observable and
+  verifies checkpoint recovery in a fresh process.
+
 ## 1.2.1
 
 - Add optional `checkpoint(state)` and `resume(setup, saved)` hooks to both

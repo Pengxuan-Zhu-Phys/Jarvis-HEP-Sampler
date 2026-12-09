@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
 from jarvis_hep_sampler.log import SamplerLog
 from jarvis_hep_sampler.streams import prepare_stream
+
+
+class ProposalModel(Protocol):
+    """Host-owned scan-card operations for scoring proposals without running a worker."""
+
+    def to_physical(self, u: Sequence[float]) -> Mapping[str, float]: ...
+
+    def selected(self, physical: Mapping[str, float]) -> bool: ...
+
+    def score(self, physical: Mapping[str, float], predicted_outputs: Mapping[str, float]) -> float: ...
 
 
 @dataclass(frozen=True)
@@ -73,6 +83,7 @@ __all__ = [
     "SetupContext",
     "GenerationContext",
     "GenerationSetupContext",
+    "ProposalModel",
 ]
 
 
@@ -86,6 +97,7 @@ class GenerationContext:
     variable_names: tuple[str, ...]
     options: Mapping[str, Any]
     log: SamplerLog
+    model: ProposalModel | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +110,7 @@ class GenerationSetupContext:
     variable_names: tuple[str, ...]
     options: Mapping[str, Any]
     log: SamplerLog
+    model: ProposalModel | None = None
 
     @property
     def point_number(self) -> int:
