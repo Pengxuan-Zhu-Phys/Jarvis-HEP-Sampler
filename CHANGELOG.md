@@ -5,8 +5,7 @@ Release history of the `Jarvis-HEP-Sampler` distribution (import package
 available in
 [Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
 
-## Unreleased
-
+## 1.2.2 — 2026-12-13
 ### Added
 
 - The source distribution includes a generational DNN sampler in
