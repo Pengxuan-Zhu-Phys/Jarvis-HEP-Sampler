@@ -1,9 +1,8 @@
 # Changelog
 
 Release history of the `Jarvis-HEP-Sampler` distribution (import package
-`jarvis_hep_sampler`, CLI `jsampler`). User guides and API documentation are
-available in
-[Jarvis-Books `Docs/Jarvis-HEP-Sampler/`](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
+`jarvis_hep_sampler`, CLI `jsampler`). The user guide is
+[Write and load your own sampler](https://pengxuan-zhu-phys.github.io/Jarvis-Docs/samplers/external/).
 
 ## 1.2.2 — 2026-12-13
 ### Added
@@ -113,8 +112,8 @@ Required by Jarvis-HEP 2.1.0 (host contract 2).
   add data to `list` and `info` (`augment_list`, `resolve_info`,
   `list_sections`); parsing, errors and text/JSON rendering stay in the SDK.
   Existing JSON fields are unchanged.
-- Find the plug-in guide and SDK reference in
-  [Jarvis-Books](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md).
+- Find the plug-in guide in the
+  [online documentation](https://pengxuan-zhu-phys.github.io/Jarvis-Docs/samplers/external/).
 
 ## 1.0.3 — 2026-10-16
 

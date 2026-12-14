@@ -43,7 +43,7 @@ This package does not import Jarvis-HEP, Redis or Portal. `jsampler check --card
 
 ## Complete package installation
 
-Source candidate: Version 1.2.2. After publication, install from PyPI:
+Version 1.2.2. Install from PyPI:
 
 ```bash
 python -m pip install "Jarvis-HEP-Sampler==1.2.2"
