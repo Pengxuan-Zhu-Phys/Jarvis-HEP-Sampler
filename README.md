@@ -57,7 +57,7 @@ python -m pip install .
 
 Dependencies: NumPy, jsonschema, PyYAML and rich. Jarvis-HEP 2.1.0 and later require host contract 2, provided by Jarvis-HEP-Sampler 1.1.0 and later.
 
-The end-to-end user tutorial lives in Jarvis-Books, in the TeX manual chapter **Jarvis-HEP-Sampler: Implementing Your Own Sampler** (`TeX/Jarvis-HEP-V2 manual`).
+For a step-by-step tutorial, see [Write and load your own sampler](https://pengxuan-zhu-phys.github.io/Jarvis-Docs/samplers/external/). The PDF manual has a chapter on the same subject, **Jarvis-HEP-Sampler: Implementing Your Own Sampler**. Run `Jarvis download-manual` to download it.
 
 ## A plug-in
 
@@ -104,8 +104,6 @@ Sampling:
     centered: false
 ```
 
-The full contract is in [Plug-in authoring](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/PLUGIN_AUTHORING.md).
-
 `LatinHypercube` is an external example in this SDK. Jarvis-HEP does not bundle it;
 load the file before using `Sampling.Method: LatinHypercube`. The algorithm and
 `centered` option are unchanged. Older SDK releases reserve this name; use the
@@ -125,7 +123,7 @@ Jarvis run examples/LatinHypercube.task.yaml
 
 `jsampler check` accepts a sampler file only and does not need `load` first. It checks the method name before options schema, `prepare` or drawing points. A reserved-name failure returns exit 2; algorithm output or repeatability failures return exit 1. For a loaded method, use `jsampler info <Method>` to find its source file, then check that file. `Jarvis check` is the calculator smoke: its identity and bound source stay under `DATABASE/test` and `checkpoints/<scan>/<Method>/check/`, and the formal scan's science database and resume checkpoint stay in place.
 
-The command-line layout, errors, exit codes and JSON format follow the [Jarvis CLI design](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Ecosystem/JARVIS_CLI_DESIGN.md).
+The command-line layout, errors, exit codes and JSON format are the same as in the other Jarvis commands.
 
 Reloading the same method updates future scans. Removing the registration
 preserves an existing scan's bound source and its normal `Jarvis run ... --resume`
@@ -236,8 +234,8 @@ source identity, file path and write schedule.
 resume check for plugins without hooks and verifies the resumed tail in a
 fresh process for plugins with hooks. HEP writes enabled checkpoints to
 `runtime.pickle`. Generation snapshots follow complete `tell` calls and
-reference the saved prefix of `chain.csv`. See the
-[checkpoint contract](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/CHECKPOINT_DESIGN.md).
+reference the saved prefix of `chain.csv`. See
+[Interrupt and resume](https://pengxuan-zhu-phys.github.io/Jarvis-Docs/samplers/external/#interrupt-and-resume).
 
 ## Host integration
 
@@ -274,8 +272,7 @@ SamplerRegistry().load(path)                             # jsampler load
 
 ## Documentation
 
-- [Plug-in authoring](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/PLUGIN_AUTHORING.md)
-- [Developer documentation](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/blob/main/Docs/Jarvis-HEP-Sampler/README.md)
+- [Write and load your own sampler](https://pengxuan-zhu-phys.github.io/Jarvis-Docs/samplers/external/)
 - [Changelog](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/CHANGELOG.md)
 
 ## Status
@@ -291,5 +288,4 @@ MIT. See [LICENSE](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/
 Maintainer experiments live under `research/`. The entire directory is ignored
 by Git and excluded from source distributions and wheels. Editable installation
 only installs the SDK under `src/`; research code is run explicitly from the
-checkout. Development notes live in
-[Jarvis-Books](https://github.com/Pengxuan-Zhu-Phys/Jarvis-Books/tree/main/Docs/Jarvis-HEP-Sampler).
+checkout.
