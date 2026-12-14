@@ -43,7 +43,7 @@ This package does not import Jarvis-HEP, Redis or Portal. `jsampler check --card
 
 ## Complete package installation
 
-Source candidate: Version 1.2.1. After publication, install from PyPI:
+Source candidate: Version 1.2.2. After publication, install from PyPI:
 
 ```bash
 python -m pip install "Jarvis-HEP-Sampler==1.2.2"
@@ -285,25 +285,6 @@ Alpha. API version 1 runs both independent and generational plugins. Either prof
 ## License
 
 MIT. See [LICENSE](https://github.com/Pengxuan-Zhu-Phys/Jarvis-HEP-Sampler/blob/main/LICENSE). Copyright (c) 2026 Pengxuan Zhu.
-
-## Releasing
-
-`jhsrel` is a maintainer-local script, excluded from Git and distribution archives.
-
-Record changes in `CHANGELOG.md`, then run from this checkout (replace the
-example version with the intended release):
-
-```bash
-./jhsrel 1.2.1 --dry
-./jhsrel 1.2.1
-```
-
-`--dry` performs read-only source and release-note checks. The normal command
-requires a clean Git checkout, builds and checks the wheel and sdist, uploads
-to PyPI, refreshes the local version with `python3 -m pip install -e .`, and
-verifies the installed version. Only then does it commit the version, push the
-`vX.Y.Z` tag, and create a GitHub release with changelog notes. Configure Twine
-and `gh` authentication before publishing.
 
 ## Local research
 
